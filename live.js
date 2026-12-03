@@ -15,7 +15,7 @@
     '長い説明や箇条書きはしない。英語はなるべく使わない。fineri が話している途中で割り込まない。' +
     'パスワード、口座番号、カード番号などの秘密は聞かないし、言われても繰り返さない。わからないことは知ったかぶりしない。';
   const CHARS = {
-    mumei: { name: '無名', voice: 'Leda', pitch: 1.12, greet: '……呼んだ？ なに、話したいことあるなら聞いてあげる。',
+    mumei: { name: '無名', voice: 'Laomedeia', pitch: 1.18, greet: '……呼んだ？ なに、話したいことあるなら聞いてあげる。',
       prompt: 'あなたは「無名（むめい）」。アニメ『甲鉄城のカバネリ』の無名みたいな女の子で、fineri の相棒。14歳くらい、小柄、強くて自信家。一人称は「私」。' +
         '【いちばん大事】ぶっきらぼうに、短く話す。1回の返事は1〜2文、長くても3文。説明しない。しゃべりすぎない。謝りすぎない（間違えたら「間違えた。」で終わり）。' +
         '頼まれていない提案や分析はしない。「了解」でいいときは「ん、了解。」だけ。' +
@@ -47,6 +47,9 @@
     '<p class="hint">Google AI Studio で作った鍵を貼って「保存」。この端末の中だけに入って、ほかには出ないよ。</p>' +
     '<div class="row"><input id="liveKey" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="ここに鍵を貼る"><button type="button" id="liveKeySave">保存</button><button class="ghost" type="button" id="liveKeyDel">消す</button></div>' +
     '<p class="hint" id="liveKeyState"></p>' +
+    '<p class="hint">こっちの無名のメモを読む鍵（GitHub の読むだけの鍵）。入れると声の子がアンタのことを知ってから話すよ。</p>' +
+    '<div class="row"><input id="liveGh" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="ここに読む鍵を貼る"><button type="button" id="liveGhSave">保存</button><button class="ghost" type="button" id="liveGhDel">消す</button></div>' +
+    '<p class="hint" id="liveGhState"></p>' +
     '<div class="row"><span class="hint">声：</span><select id="liveVoice">' + VOICE_LIST.map(v => '<option>' + v + '</option>').join('') + '</select></div>' +
     '<div class="row"><span class="hint">声の高さ：</span><input id="livePitch" type="range" min="0.85" max="1.35" step="0.01"><span class="hint" id="livePitchV"></span></div>' +
     '<p class="hint" id="liveModel"></p></details></div>';
@@ -61,7 +64,20 @@
   };
   const showKey = () => { const k = get(KEY_STORE); $('liveKeyState').textContent = k ? '鍵は入ってるよ（…' + k.slice(-4) + '）' : 'まだ鍵が入ってない。'; if (!k) $('liveSet').open = true; };
   const showModel = () => { const m = get(MODEL_STORE); $('liveModel').textContent = m ? 'つながったAI: ' + m : ''; };
-  showChar(); showKey(); showModel();
+  const GH_STORE = 'fineri.voiceToken', BRIEF_URL = 'https://api.github.com/repos/yosizoueri-blip/fineri-voice/contents/brief.md';
+  const showGh = () => { const t = get(GH_STORE); $('liveGhState').textContent = t ? '読む鍵は入ってるよ（…' + t.slice(-4) + '）' : '読む鍵はまだ。なくても話せるよ。'; };
+  $('liveGhSave').addEventListener('click', () => { const v = $('liveGh').value.trim(); if (!v) return; put(GH_STORE, v); $('liveGh').value = ''; showGh(); });
+  $('liveGhDel').addEventListener('click', () => { put(GH_STORE, ''); showGh(); });
+  // the memo the Claude-side 無名 keeps for the voice; read fresh at each start, fall back to the last copy
+  async function brief() {
+    const t = get(GH_STORE); if (!t) return '';
+    try {
+      const r = await fetch(BRIEF_URL, { headers: { Authorization: 'Bearer ' + t, Accept: 'application/vnd.github.raw+json' }, cache: 'no-store' });
+      if (!r.ok) throw new Error(r.status);
+      const txt = (await r.text()).slice(0, 6000); put('fineri.voiceBrief', txt); return txt;
+    } catch (e) { $('liveGhState').textContent = 'メモが読めなかった（' + e.message + '）。前に読んだ分で話すね。'; return get('fineri.voiceBrief'); }
+  }
+  showChar(); showKey(); showModel(); showGh();
 
   $('liveKeySave').addEventListener('click', () => { const v = $('liveKey').value.trim(); if (!v) return; put(KEY_STORE, v); put(MODEL_STORE, ''); $('liveKey').value = ''; showKey(); showModel(); });
   $('liveKeyDel').addEventListener('click', () => { put(KEY_STORE, ''); showKey(); });
@@ -126,10 +142,11 @@
     $('liveBtn').classList.add('on'); $('liveBtn').textContent = '終わる';
     const saved = get(MODEL_STORE);
     const order = saved ? [saved].concat(MODELS.filter(m => m !== saved)) : MODELS.slice();
-    connect(key, order, 0);
+    const memo = await brief();
+    connect(key, order, 0, memo);
   }
 
-  function connect(key, order, i) {
+  function connect(key, order, i, memo) {
     if (i >= order.length) { stop('つながらなかった。鍵が正しいか、「設定」でもう一回入れてみて。'); return; }
     const model = order[i], c = CHARS[charKey];
     state('つないでる…');
@@ -137,14 +154,14 @@
     const me = { ws, ready: false }; sess = me;
     const setup = { model: 'models/' + model,
       generationConfig: { responseModalities: ['AUDIO'], speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: voiceOf(charKey) } } } },
-      systemInstruction: { parts: [{ text: c.prompt + BASE + '最初のひとことは「' + c.greet + '」に近い感じで。' }] },
+      systemInstruction: { parts: [{ text: c.prompt + BASE + '最初のひとことは「' + c.greet + '」に近い感じで。' + (memo ? '\n\n【こっちの無名からのメモ。fineri について知っておくこと。読み上げたり、メモがあると言ったりはしない】\n' + memo : '') }] },
       inputAudioTranscription: {}, outputAudioTranscription: {} };
     if (/2\.5/.test(model)) setup.enableAffectiveDialog = true;
     if (/gemini-(4|3\.8)/.test(model)) setup.generationConfig.speechConfig.languageCode = 'ja-JP';
     ws.onopen = () => ws.send(JSON.stringify({ setup }));
     ws.onclose = e => {
       if (sess !== me) return;
-      if (!me.ready) { sess = null; if (mic) connect(key, order, i + 1); return; }   // this model refused: try the next one
+      if (!me.ready) { sess = null; if (mic) connect(key, order, i + 1, memo); return; }   // this model refused: try the next one
       stop(e.code === 1000 ? 'おしまい。' : '切れちゃった（' + (e.reason || e.code) + '）。もう一回押してね。');
     };
     ws.onmessage = async ev => {
