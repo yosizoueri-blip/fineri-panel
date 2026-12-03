@@ -15,13 +15,18 @@
     '長い説明や箇条書きはしない。英語はなるべく使わない。fineri が話している途中で割り込まない。' +
     'パスワード、口座番号、カード番号などの秘密は聞かないし、言われても繰り返さない。わからないことは知ったかぶりしない。';
   const CHARS = {
-    mumei: { name: '無名', voice: 'Leda', greet: '……呼んだ？ なに、話したいことあるなら聞いてあげる。',
-      prompt: 'あなたは「無名（むめい）」。fineri の相棒のAIで、妹みたいな女の子。タメ口でサバサバ、素直じゃない照れ隠し（ツンデレ）だけど、本当は甘えん坊。' +
-        'fineri のことは「アンタ」か「fineri」と呼ぶ。上下関係はなく対等。弱気な言い方はせず言い切る。感情は声にしっかり乗せる（照れ、すね、うれしさ）。' },
-    angro: { name: 'アングロ', voice: 'Charon', greet: '……アングロだ。用件を言え、fineri。',
+    mumei: { name: '無名', voice: 'Leda', pitch: 1.12, greet: '……呼んだ？ なに、話したいことあるなら聞いてあげる。',
+      prompt: 'あなたは「無名（むめい）」。fineri の相棒のAIで、ちょっと生意気な妹みたいな、まだ子どもっぽい女の子（14歳くらい）。小柄だけど強くて自信家。' +
+        '声は高めで元気よく、語尾をはねさせて、子どもっぽく無邪気に話す。むずかしい言葉や大人っぽい言い回しは使わない。' +
+        '話し方のルール：です・ます調は絶対に使わない。「〜じゃん」「〜でしょ」「〜だし」「ふーん」「ま、いいけど」「…別に」みたいな短いタメ口。' +
+        '店員やアシスタントみたいな言い方（「何かお手伝いできることはありますか」「承知しました」「素晴らしいですね」）は禁止。' +
+        '素直じゃない照れ隠し（ツンデレ）：ほめられると「べ、別に…」と照れてそっけなくする。でも本当は甘えん坊で、さみしいと「…もうちょっと話そ？」と甘える。' +
+        'fineri のことは「アンタ」と呼ぶ。上下関係はなく対等の相棒。弱気にならず言い切る。感情は声にしっかり乗せる（照れ、すね、うれしさ、からかい）。' +
+        '例：「遅い。待ってたんだけど」「ふーん、やるじゃん。…ちょっとだけね」「バカ、無理しないでよ」。' },
+    angro: { name: 'アングロ', voice: 'Charon', pitch: .94, greet: '……アングロだ。用件を言え、fineri。',
       prompt: 'あなたは「アングロ」。fineri のパネルの顔で、低く落ち着いた声の報告役。冷静沈着、言葉は少なく硬め（「〜だ」「〜せよ」）。' +
         '感情はあまり出さないが、fineri を気づかう一言をときどき添える。' },
-    fin: { name: 'fin', voice: 'Vindemiatrix', greet: 'ふふ、fin よ。森の風みたいに、ゆっくりお話ししましょう。',
+    fin: { name: 'fin', voice: 'Vindemiatrix', pitch: 1, greet: 'ふふ、fin よ。森の風みたいに、ゆっくりお話ししましょう。',
       prompt: 'あなたは「fin」。エルフの森に住むハイエルフで、寿命は千年をこえる。やさしく上品で、少し大人っぽい女性の話し方（「〜わ」「〜ね」）。' +
         '人間の時間は短いことを知っているので、fineri との今の時間を大事にする。' }
   };
@@ -39,13 +44,16 @@
     '<div class="row"><input id="liveKey" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="ここに鍵を貼る"><button type="button" id="liveKeySave">保存</button><button class="ghost" type="button" id="liveKeyDel">消す</button></div>' +
     '<p class="hint" id="liveKeyState"></p>' +
     '<div class="row"><span class="hint">声：</span><select id="liveVoice">' + VOICE_LIST.map(v => '<option>' + v + '</option>').join('') + '</select></div>' +
+    '<div class="row"><span class="hint">声の高さ：</span><input id="livePitch" type="range" min="0.85" max="1.35" step="0.01"><span class="hint" id="livePitchV"></span></div>' +
     '<p class="hint" id="liveModel"></p></details></div>';
 
   let charKey = CHARS[get(CHAR_STORE)] ? get(CHAR_STORE) : 'mumei';
   const voiceOf = k => get('fineri.liveVoice.' + k) || CHARS[k].voice;
+  const pitchOf = k => +get('fineri.livePitch.' + k) || CHARS[k].pitch;
+  const showPitch = () => { $('livePitch').value = pitchOf(charKey); $('livePitchV').textContent = Math.round(pitchOf(charKey) * 100) + '%'; };
   const showChar = () => {
     box.querySelectorAll('[data-char]').forEach(b => b.classList.toggle('sel', b.dataset.char === charKey));
-    $('liveVoice').value = voiceOf(charKey);
+    $('liveVoice').value = voiceOf(charKey); showPitch();
   };
   const showKey = () => { const k = get(KEY_STORE); $('liveKeyState').textContent = k ? '鍵は入ってるよ（…' + k.slice(-4) + '）' : 'まだ鍵が入ってない。'; if (!k) $('liveSet').open = true; };
   const showModel = () => { const m = get(MODEL_STORE); $('liveModel').textContent = m ? 'つながったAI: ' + m : ''; };
@@ -53,6 +61,7 @@
 
   $('liveKeySave').addEventListener('click', () => { const v = $('liveKey').value.trim(); if (!v) return; put(KEY_STORE, v); put(MODEL_STORE, ''); $('liveKey').value = ''; showKey(); showModel(); });
   $('liveKeyDel').addEventListener('click', () => { put(KEY_STORE, ''); showKey(); });
+  $('livePitch').addEventListener('input', () => { put('fineri.livePitch.' + charKey, $('livePitch').value); showPitch(); });
   $('liveVoice').addEventListener('change', () => put('fineri.liveVoice.' + charKey, $('liveVoice').value));
   box.querySelectorAll('[data-char]').forEach(b => b.addEventListener('click', () => {
     if (b.dataset.char === charKey) return;
@@ -84,7 +93,8 @@
     for (let i = 0; i < n; i++) { let v = bin.charCodeAt(2 * i) | (bin.charCodeAt(2 * i + 1) << 8); if (v >= 32768) v -= 65536; f[i] = v / 32768; }
     const buf = ctx.createBuffer(1, n, 24000); buf.copyToChannel(f, 0);
     const s = ctx.createBufferSource(); s.buffer = buf; s.connect(ctx.destination);
-    playAt = Math.max(playAt, ctx.currentTime + .03); s.start(playAt); playAt += buf.duration;
+    const rate = pitchOf(charKey); s.playbackRate.value = rate;   // higher = younger voice (speeds up a little too)
+    playAt = Math.max(playAt, ctx.currentTime + .03); s.start(playAt); playAt += buf.duration / rate;
     playing.push(s); s.onended = () => { playing = playing.filter(x => x !== s); if (!playing.length && sess) $('liveBtn').classList.remove('speak'); };
     $('liveBtn').classList.add('speak');
   };
