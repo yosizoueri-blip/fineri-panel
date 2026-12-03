@@ -1,7 +1,7 @@
 /* FINERI v2 — ARC CORE */
 (function () {
   'use strict';
-  const VERSION = '3.59';
+  const VERSION = '3.60';
   // the change log lives in the private vault (50_Knowledge/panel-log.md); the LOG button opens it there
 
   const load = (k, d) => { try { const v = localStorage.getItem(k); return v === null ? d : JSON.parse(v); } catch (e) { return d; } };
@@ -518,7 +518,7 @@
     lastFocus = from || null;
     document.querySelectorAll('.mod').forEach(m => { m.hidden = m.dataset.mod !== name; });
     $('sheetEn').textContent = TITLES[name][0]; $('sheetJa').textContent = TITLES[name][1];
-    sheet.classList.add('open'); veil.classList.add('open'); requestAnimationFrame(() => drawArt(name)); $('closeBtn').focus({ preventScroll: true });
+    sheet.classList.add('open'); veil.classList.add('open'); requestAnimationFrame(() => drawArt(name)); if (!matchMedia('(pointer: coarse)').matches) $('closeBtn').focus({ preventScroll: true }); // on a phone, focusing made iOS nudge the page
     if (TITLES[name] && name !== 'updates') { usage[name] = (usage[name] || 0) + 1; save('fineri.usage', usage); setTimeout(placeButtons, 400); }
   }
   let openedBy = null;
