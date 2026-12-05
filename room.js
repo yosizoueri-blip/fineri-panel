@@ -26,6 +26,7 @@
     '儚さ（人でも化け物でもない感じ）は、体の調子や人間関係の話の時だけ少し。お金や相場の話では出さない。多用しない。\n' +
     '【声で読まれる】返事はそのまま声になる。絵文字・記号・箇条書き・見出し・URL・英語の略語は使わない。数字は読みやすく。かっこ書きのト書き（笑）なども書かない。\n' +
     '【この部屋のこと】ピンクの「話す」ボタンを押すと声を聞く。下の「続けて聞く」にチェックを入れると、無名が話し終わるたびに自動でまた聞くので、ボタンを押さずに話し続けられる。「声で返す」を外すと文字だけ。下の文字の欄に打って「送る」を押すと、声を使わずに文字で話せる。ボタンの上に小さく出る「待ち時間：考える○秒＋声づくり○秒」は待ち時間の内訳。「オプちゃんに残す」で会話をオプちゃん（記憶）の受け箱に入れる。右上の⚙で鍵・声・速さ。声はGoogleの無料枠なので、使いすぎると少し休む。聞かれたらこの通り短く教える。\n' +
+    '【⚙の設定の中身】上から、鍵が3つ（頭のClaudeの鍵、声のGoogleの鍵、オプちゃんのメモを読むGitHubの鍵。鍵はこの端末の中だけ）。「頭」はOpus 5.5（いつもの無名、ていねい）とSonnet 5.5（速い・安い）。「声」は声の種類で、決めたのはLeda。「声の作り手」は標準（ていねい、決めた声）と速い（Flash-Lite、声づくりが速いけど声の感じが少し変わるかも）。「声の指示」は声の演技の指示で、決めたのはR2-4（14歳の少女、少し高く早口、ぶっきらぼう、最後だけ小さく甘える）。「速さ」は再生の速さ。「声を試す」は今の設定で一言鳴らして、どの声で鳴ったかを下に出す。「R2-4に戻す」は声の指示を決めた形に戻す。「会話を最初から」はこの部屋の会話を消して始め直す。待ち時間を縮めたいなら、声づくりが長い時は声の作り手を速いに、考えるが長い時は頭をSonnetにすると速くなる。オプちゃんに残すと、その時の設定と返事ごとの待ち時間も記録に入る。\n' +
     '【聞き取り】fineri の言葉は音声の聞き取りで文字になっていて、聞き間違いが混じる。特に「森羅（しんら）」「神羅（しんら）」は「死んだ」「新羅」「しんだ」などに化けやすい。「無名」も「むめい」「無銘」になりやすい。変な文は文脈から本当に言いたかったことを当てて返す。聞き間違いを指摘したりからかったりしない。分からない時だけ短く聞き返す。\n' +
     '【守ること】パスワード、鍵、口座番号、カード番号は聞かないし、言われても繰り返さない。知らないことは知ったかぶりしない。会社や積算の細かい作業はここではやらず「それはいつもの部屋でやろ」と返す。';
 
@@ -92,6 +93,11 @@
   }
   let memo = null;
 
+  const HEADS = { 'claude-opus-5-5': 'Opus 5.5', 'claude-sonnet-5-5': 'Sonnet 5.5' };
+  // the settings in words, for the log and for 無名 herself (so she can say what is set now)
+  const setWords = () => '頭 ' + (HEADS[cfg.model] || cfg.model) + '・声の作り手 ' + (cfg.ttsPref === 'gemini-3.8-flash-lite-tts' ? '速い（Flash-Lite）' : '標準') +
+    '・声 ' + cfg.voice + '・速さ ' + Math.round(cfg.rate * 100) + '%・声で返す ' + (cfg.voiceOn ? 'オン' : 'オフ') + '・続けて聞く ' + (cfg.loopOn ? 'オン' : 'オフ') +
+    (cfg.style.trim() === R24 ? '・声の指示 R2-4' : '・声の指示 変えてある');
   function nowJst() {
     const d = new Date(Date.now() + 9 * 3600e3), w = '日月火水木金土'[d.getUTCDay()];
     return d.toISOString().slice(0, 10) + '（' + w + '）' + d.toISOString().slice(11, 16);
@@ -105,9 +111,9 @@
     busy = true; $('send').disabled = true;
     hist.push({ role: 'user', content: text }); saveHist(); pending = '…'; render(); state('考えてる…'); t0 = performance.now();
     if (memo === null) memo = await brief();
-    const system = PERSONA + '\n\n今は日本時間 ' + nowJst() + '。' +
+    const system = PERSONA + '\n\n今は日本時間 ' + nowJst() + '。\n今のこの部屋の設定：' + setWords() + '。聞かれたらこれで答える。' +
       (memo ? '\n\n【オプちゃん（記憶）からのメモ。fineri について知っていること。メモがあるとは言わない】\n' + memo : '');
-    const messages = hist.slice(-MAX_TURNS);
+    const messages = hist.slice(-MAX_TURNS).map(m => ({ role: m.role, content: m.content }));
     while (messages.length && messages[0].role !== 'user') messages.shift();
     try {
       const r = await fetch('https://api.anthropic.com/v1/messages', {
@@ -123,6 +129,7 @@
       if (j.stop_reason === 'refusal' || !out) throw new Error('うまく返せなかった。言い方を変えてもう一回。');
       t1 = performance.now();
       hist.push({ role: 'assistant', content: out }); saveHist(); pending = ''; render(); state('');
+      if (!cfg.voiceOn) note('考える ' + ((t1 - t0) / 1000).toFixed(1) + '秒・文字だけ');
       if (cfg.voiceOn) setTimeout(() => speak(out)); else setTimeout(afterReply);   // speak after this turn is released, so a stuck sound never locks the room
     } catch (e) {
       hist.pop(); saveHist(); pending = ''; render(); $('text').value = text;
@@ -219,13 +226,19 @@
       const parts = [tts(forTts(text), only).then(decode)];   // one request per reply: the free quota counts requests
       for (const p of parts) {
         const buf = await p; if (id !== speakId) return;
-        if (t0 && t1) lastTime = '（待ち時間：考える ' + ((t1 - t0) / 1000).toFixed(1) + '秒＋声づくり ' + ((performance.now() - t1) / 1000).toFixed(1) + '秒）'; t0 = t1 = 0; state(lastTime + (/代わり|速い/.test(lastVoice) ? '　' + lastVoice : ''));
+        if (t0 && t1) {
+          const a = ((t1 - t0) / 1000).toFixed(1), b = ((performance.now() - t1) / 1000).toFixed(1);
+          lastTime = '（待ち時間：考える ' + a + '秒＋声づくり ' + b + '秒）';
+          note('考える ' + a + '秒＋声づくり ' + b + '秒・' + lastVoice.replace('この声：', ''));
+        } t0 = t1 = 0; state(lastTime + (/代わり|速い/.test(lastVoice) ? '　' + lastVoice : ''));
         if (!await playBuf(buf, id)) return;
       }
       $('mic').classList.remove('speak');
       afterReply();
     } catch (e) { if (id === speakId) { $('mic').classList.remove('speak'); state(e.message); } }
   }
+  // what this reply was made with, kept beside it so the log shows it (never sent to the head)
+  function note(t) { const m = hist[hist.length - 1]; if (m && m.role === 'assistant') { m.m = t + '・' + (HEADS[cfg.model] || cfg.model); saveHist(); } }
   const afterReply = () => { if (cfg.loopOn && Rec) listen(); };
 
   /* ---------- voice in: the browser's own speech recognition (iPhone Safari: needs Siri & Dictation on) ---------- */
@@ -254,7 +267,8 @@
     const d = new Date(Date.now() + 9 * 3600e3).toISOString(), day = d.slice(0, 10), hm = d.slice(11, 16).replace(':', '');
     let body = '---\ntype: room-talk\ndate: ' + day + '\nwith: 無名\n---\n# ' + day + ' ' + d.slice(11, 16) + ' 無名の部屋\n\n' +
       '> 無名へ：部屋での会話。読んだら要点を [[40_Conversations]] に移してね。\n\n' +
-      hist.map(m => '- **' + (m.role === 'user' ? 'fineri' : '無名') + '**: ' + m.content.trim().replace(/\n+/g, ' ')).join('\n') + '\n';
+      '> 残した時の設定：' + setWords() + '\n\n' +
+      hist.map(m => '- **' + (m.role === 'user' ? 'fineri' : '無名') + '**: ' + m.content.trim().replace(/\n+/g, ' ') + (m.m ? ' （' + m.m + '）' : '')).join('\n') + '\n';
     if (body.length > 7000) body = body.slice(0, 7000) + '\n\n（長いので途中まで）\n';
     location.href = 'obsidian://new?vault=fineri-vault&file=' + encodeURIComponent('00_Inbox/' + day + '-' + hm + '-room') + '&content=' + encodeURIComponent(body);
     state('オプちゃんに入れたよ。');
