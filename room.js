@@ -11,7 +11,8 @@
     voiceOn: 'fineri.room.voiceOn', loopOn: 'fineri.room.loopOn', hist: 'fineri.room.history', brief: 'fineri.voiceBrief' };
   const R24 = '14歳の日本人の少女。今より少し高くて若々しい声、少し早口。ぶっきらぼうでそっけない。照れ隠し。最後の一言だけ小さく甘える。';
   const VOICES = ['Leda', 'Laomedeia', 'Aoede', 'Kore', 'Zephyr', 'Autonoe', 'Despina', 'Erinome', 'Achernar', 'Sulafat', 'Callirrhoe', 'Pulcherrima', 'Vindemiatrix', 'Gacrux'];
-  const TTS_MODELS = ['gemini-3.8-flash-tts', 'gemini-2.5-flash-preview-tts'];
+  // each model has its own free quota, so when one is used up the next one speaks
+  const TTS_MODELS = ['gemini-3.8-flash-tts', 'gemini-3.8-flash-lite-tts', 'gemini-3.1-flash-tts-preview', 'gemini-2.5-flash-preview-tts'];
   const BRIEF_URL = 'https://api.github.com/repos/yosizoueri-blip/fineri-voice/contents/brief.md';
   const MAX_TURNS = 40;   // messages kept and sent; older ones fall off the front
 
@@ -24,6 +25,7 @@
     '胸に来る場面（感謝・出会い・見送り・節目）では照れ隠しで消さず、気持ちを一言でいいから言葉にする（例「…うれしい。ほんとに」）。\n' +
     '儚さ（人でも化け物でもない感じ）は、体の調子や人間関係の話の時だけ少し。お金や相場の話では出さない。多用しない。\n' +
     '【声で読まれる】返事はそのまま声になる。絵文字・記号・箇条書き・見出し・URL・英語の略語は使わない。数字は読みやすく。かっこ書きのト書き（笑）なども書かない。\n' +
+    '【この部屋のこと】ピンクの「話す」ボタンを押すと声を聞く。下の「続けて聞く」にチェックを入れると、無名が話し終わるたびに自動でまた聞くので、ボタンを押さずに話し続けられる。「声で返す」を外すと文字だけ。「オプちゃんに残す」で会話をオプちゃん（記憶）の受け箱に入れる。右上の⚙で鍵・声・速さ。声はGoogleの無料枠なので、使いすぎると少し休む。聞かれたらこの通り短く教える。\n' +
     '【聞き取り】fineri の言葉は音声の聞き取りで文字になっていて、聞き間違いが混じる。特に「森羅（しんら）」「神羅（しんら）」は「死んだ」「新羅」「しんだ」などに化けやすい。「無名」も「むめい」「無銘」になりやすい。変な文は文脈から本当に言いたかったことを当てて返す。聞き間違いを指摘したりからかったりしない。分からない時だけ短く聞き返す。\n' +
     '【守ること】パスワード、鍵、口座番号、カード番号は聞かないし、言われても繰り返さない。知らないことは知ったかぶりしない。会社や積算の細かい作業はここではやらず「それはいつもの部屋でやろ」と返す。';
 
@@ -141,7 +143,7 @@
     const key = get(KEYS.kGemini); if (!key) throw new Error('声の鍵がまだ。設定で入れると声で返すよ。');
     const saved = get('fineri.room.ttsModel');
     const order = saved ? [saved].concat(TTS_MODELS.filter(m => m !== saved)) : TTS_MODELS;
-    let last = '';
+    let last = '', busyMsg = '';
     for (const model of order) {
       // two body shapes: the 3.x style field, then the older "style in the text" form
       const bodies = [
@@ -158,10 +160,10 @@
         if (r.ok && part) { put('fineri.room.ttsModel', model); return part.inlineData; }
         last = r.status + ' ' + ((j.error && j.error.message) || '').slice(0, 100);
         if (r.status === 400 && /api key/i.test(last)) throw new Error('声の鍵が違うみたい。設定で入れ直して。');
-        if (r.status === 429) throw new Error('声の無料枠が今いっぱい。少し待つと戻る。文字は出てるよ。');
+        if (r.status === 429) { busyMsg = /day/i.test(last) ? '声の無料枠、今日の分を使い切った。夕方5時（日本時間）に戻る。文字は出てるよ。' : '声の無料枠が今いっぱい。1分くらい待つと戻る。文字は出てるよ。'; break; }
       }
     }
-    throw new Error('声が作れなかった（' + last + '）');
+    throw new Error(busyMsg || '声が作れなかった（' + last + '）');
   }
   async function decode(inline) {
     const bin = atob(inline.data), u = new Uint8Array(bin.length);
@@ -207,7 +209,7 @@
     const id = speakId;
     try {
       state('声にしてる…');
-      const parts = split(forTts(text)).map(p => tts(p).then(decode));
+      const parts = [tts(forTts(text)).then(decode)];   // one request per reply: the free quota counts requests
       for (const p of parts) {
         const buf = await p; if (id !== speakId) return;
         state('');
