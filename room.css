@@ -1,0 +1,64 @@
+/* 無名の部屋: one quiet column, the conversation fills the screen, the mic sits under the thumb. */
+:root {
+  --h: 195;
+  --c: hsl(var(--h) 100% 64%);
+  --fg: #e8f7ff;
+  --mut: hsl(var(--h) 22% 66%);
+  --bg: #01040a;
+  --line: hsl(var(--h) 60% 40% / .35);
+  --me: hsl(var(--h) 20% 20% / .7);
+  --her: hsl(330 40% 22% / .55);
+  --acc: hsl(335 85% 66%);
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; background: var(--bg); color: var(--fg); overscroll-behavior: none; }
+body { font: 16px/1.6 "Zen Kaku Gothic New", "Hiragino Sans", system-ui, sans-serif;
+  background: radial-gradient(90% 60% at 50% 0%, hsl(330 50% 14% / .55), transparent 70%), var(--bg); }
+button, input, select, textarea { font: inherit; color: inherit; }
+[hidden] { display: none !important; }
+
+.room { max-width: 560px; margin: 0 auto; height: 100dvh; display: flex; flex-direction: column;
+  padding: max(10px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right)) max(10px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left)); gap: 10px; }
+header { display: flex; align-items: center; gap: 10px; }
+header h1 { flex: 1; margin: 0; text-align: center; font-size: 18px; letter-spacing: .2em; font-weight: 700; }
+.back { color: var(--mut); text-decoration: none; min-width: 64px; }
+.icon { min-width: 64px; background: none; border: 0; font-size: 22px; text-align: right; cursor: pointer; }
+
+.log { flex: 1; overflow-y: auto; display: flex; flex-direction: column; gap: 10px; padding: 6px 2px; -webkit-overflow-scrolling: touch; }
+.log p { margin: 0; padding: 9px 13px; border-radius: 16px; max-width: 86%; white-space: pre-wrap; word-break: break-word; }
+.log p.me { align-self: flex-end; background: var(--me); border-bottom-right-radius: 4px; }
+.log p.her { align-self: flex-start; background: var(--her); border-bottom-left-radius: 4px; }
+.log p.her.wait { color: var(--mut); }
+.log p.sys { align-self: center; background: none; color: var(--mut); font-size: 13px; text-align: center; }
+.log .say { display: inline-block; margin-left: 6px; background: none; border: 0; color: var(--mut); cursor: pointer; padding: 0 2px; }
+
+.state { margin: 0; min-height: 1.4em; text-align: center; color: var(--mut); font-size: 13px; }
+.talk { display: flex; align-items: flex-end; gap: 10px; }
+.mic { flex: none; width: 76px; height: 76px; border-radius: 50%; border: 0; background: var(--acc); color: #fff; font-weight: 700; letter-spacing: .1em;
+  box-shadow: 0 0 22px hsl(335 90% 60% / .45); cursor: pointer; }
+.mic.on { animation: pulse 1.4s ease-in-out infinite; }
+.mic.speak { box-shadow: 0 0 40px hsl(335 95% 65% / .9); }
+@keyframes pulse { 50% { transform: scale(1.07); } }
+@media (prefers-reduced-motion: reduce) { .mic.on { animation: none; outline: 3px solid #fff; } }
+.type { flex: 1; min-width: 0; display: flex; gap: 8px; align-items: flex-end; }
+.type textarea { flex: 1; min-width: 0; resize: none; min-height: 44px; max-height: 30vh; padding: 10px 12px; border-radius: 14px; border: 1px solid var(--line); background: hsl(var(--h) 30% 8%); }
+button { min-height: 44px; padding: 8px 14px; border-radius: 12px; border: 1px solid var(--line); background: hsl(var(--h) 40% 16%); cursor: pointer; }
+button.ghost { background: none; }
+button:focus-visible, .mic:focus-visible { outline: 3px solid var(--c); outline-offset: 2px; }
+.row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.row.end { justify-content: flex-end; }
+.foot { justify-content: space-between; font-size: 14px; }
+.tog { display: flex; align-items: center; gap: 6px; color: var(--mut); min-height: 44px; }
+.tog input { width: 20px; height: 20px; }
+
+dialog { width: min(560px, calc(100vw - 24px)); max-height: 90dvh; padding: 0; border: 1px solid var(--line); border-radius: 16px; background: #060b14; color: var(--fg); }
+dialog::backdrop { background: rgb(0 0 0 / .7); }
+.setbox { padding: 16px; display: grid; gap: 8px; }
+.setbox h2 { margin: 0; font-size: 18px; }
+.setbox h3 { margin: 10px 0 0; font-size: 15px; color: var(--c); }
+.setbox input[type=password] { flex: 1; min-width: 0; min-height: 44px; padding: 8px 10px; border-radius: 10px; border: 1px solid var(--line); background: hsl(var(--h) 30% 8%); }
+.setbox select, .setbox textarea { min-height: 44px; padding: 8px 10px; border-radius: 10px; border: 1px solid var(--line); background: hsl(var(--h) 30% 8%); width: 100%; }
+.setbox .row select { width: auto; flex: 1; }
+.setbox input[type=range] { flex: 1; }
+.hint { margin: 0; color: var(--mut); font-size: 13px; }
