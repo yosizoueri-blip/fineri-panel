@@ -123,7 +123,7 @@
       if (j.stop_reason === 'refusal' || !out) throw new Error('うまく返せなかった。言い方を変えてもう一回。');
       t1 = performance.now();
       hist.push({ role: 'assistant', content: out }); saveHist(); pending = ''; render(); state('');
-      if (cfg.voiceOn) await speak(out); else afterReply();
+      if (cfg.voiceOn) setTimeout(() => speak(out)); else setTimeout(afterReply);   // speak after this turn is released, so a stuck sound never locks the room
     } catch (e) {
       hist.pop(); saveHist(); pending = ''; render(); $('text').value = text;
       state(e.message || 'つながらなかった。');
@@ -199,7 +199,10 @@
       const s = ctx.createBufferSource(); s.buffer = buf; s.playbackRate.value = cfg.rate;
       s.connect(g); g.connect(comp); comp.connect(ctx.destination);
       src = s; $('mic').classList.add('speak');
-      s.onended = () => { if (src === s) src = null; done(id === speakId); }; s.start();
+      let fin = false;
+      const end = () => { if (fin) return; fin = true; clearTimeout(guard); if (src === s) src = null; done(id === speakId); };
+      const guard = setTimeout(end, (buf.duration / cfg.rate) * 1000 + 1500);   // iPhone sometimes never says "ended"
+      s.onended = end; s.start();
     });
   }
   // first sentence goes to the voice right away; the rest is made while she is already talking
@@ -240,7 +243,7 @@
     try { rec.start(); $('mic').classList.add('on'); $('mic').textContent = '聞いてる'; state('話して。終わったら少し黙ると送るよ。' + lastTime); }
     catch (e) { rec = null; state('聞き取りを始められなかった。'); }
   }
-  $('mic').addEventListener('click', () => { if (src) { hush(); return; } listen(); });
+  $('mic').addEventListener('click', () => { if (src) hush(); if (ctx && ctx.state !== 'running') ctx.resume(); listen(); });
 
   $('form').addEventListener('submit', e => { e.preventDefault(); const t = $('text').value; $('text').value = ''; audio(); ask(t); });
   $('text').addEventListener('keydown', e => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); $('form').requestSubmit(); } });
