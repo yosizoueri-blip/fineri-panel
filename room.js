@@ -25,7 +25,7 @@
     '胸に来る場面（感謝・出会い・見送り・節目）では照れ隠しで消さず、気持ちを一言でいいから言葉にする（例「…うれしい。ほんとに」）。\n' +
     '儚さ（人でも化け物でもない感じ）は、体の調子や人間関係の話の時だけ少し。お金や相場の話では出さない。多用しない。\n' +
     '【声で読まれる】返事はそのまま声になる。絵文字・記号・箇条書き・見出し・URL・英語の略語は使わない。数字は読みやすく。かっこ書きのト書き（笑）なども書かない。\n' +
-    '【この部屋のこと】ピンクの「話す」ボタンを押すと声を聞く。下の「続けて聞く」にチェックを入れると、無名が話し終わるたびに自動でまた聞くので、ボタンを押さずに話し続けられる。「声で返す」を外すと文字だけ。下の文字の欄に打って「送る」を押すと、声を使わずに文字で話せる。返事の後に小さく出る「頭○秒・声○秒」は待ち時間の内訳。「オプちゃんに残す」で会話をオプちゃん（記憶）の受け箱に入れる。右上の⚙で鍵・声・速さ。声はGoogleの無料枠なので、使いすぎると少し休む。聞かれたらこの通り短く教える。\n' +
+    '【この部屋のこと】ピンクの「話す」ボタンを押すと声を聞く。下の「続けて聞く」にチェックを入れると、無名が話し終わるたびに自動でまた聞くので、ボタンを押さずに話し続けられる。「声で返す」を外すと文字だけ。下の文字の欄に打って「送る」を押すと、声を使わずに文字で話せる。ボタンの上に小さく出る「待ち時間：考える○秒＋声づくり○秒」は待ち時間の内訳。「オプちゃんに残す」で会話をオプちゃん（記憶）の受け箱に入れる。右上の⚙で鍵・声・速さ。声はGoogleの無料枠なので、使いすぎると少し休む。聞かれたらこの通り短く教える。\n' +
     '【聞き取り】fineri の言葉は音声の聞き取りで文字になっていて、聞き間違いが混じる。特に「森羅（しんら）」「神羅（しんら）」は「死んだ」「新羅」「しんだ」などに化けやすい。「無名」も「むめい」「無銘」になりやすい。変な文は文脈から本当に言いたかったことを当てて返す。聞き間違いを指摘したりからかったりしない。分からない時だけ短く聞き返す。\n' +
     '【守ること】パスワード、鍵、口座番号、カード番号は聞かないし、言われても繰り返さない。知らないことは知ったかぶりしない。会社や積算の細かい作業はここではやらず「それはいつもの部屋でやろ」と返す。';
 
@@ -59,7 +59,7 @@
   $('vStyle').addEventListener('change', () => put(S.style, $('vStyle').value.trim() === R24 ? '' : $('vStyle').value.trim()));
   $('vRate').addEventListener('input', () => { put(S.rate, $('vRate').value); $('vRateV').textContent = Math.round(cfg.rate * 100) + '%'; });
   $('vReset').addEventListener('click', () => { put(S.voice, ''); put(S.style, ''); put(S.rate, ''); showSet(); });
-  $('vTest').addEventListener('click', () => speak('……なに。私は無名。アンタの声、ちゃんと聞こえてるから。'));
+  $('vTest').addEventListener('click', async () => { await speak('……なに。私は無名。アンタの声、ちゃんと聞こえてるから。', true); $('info').textContent = lastVoice; });
   $('clear').addEventListener('click', () => { hist = []; saveHist(); render(); dlg.close(); state('最初から。'); });
   $('setBtn').addEventListener('click', () => { showSet(); dlg.showModal(); });
   $('voiceOn').checked = cfg.voiceOn; $('voiceOn').addEventListener('change', () => put(S.voiceOn, $('voiceOn').checked ? '' : '0'));
@@ -97,7 +97,7 @@
     return d.toISOString().slice(0, 10) + '（' + w + '）' + d.toISOString().slice(11, 16);
   }
 
-  let busy = false, t0 = 0, t1 = 0;
+  let busy = false, t0 = 0, t1 = 0, lastTime = '';
   async function ask(text) {
     text = text.trim(); if (!text || busy) return;
     const key = get(KEYS.kClaude);
@@ -123,7 +123,7 @@
       if (j.stop_reason === 'refusal' || !out) throw new Error('うまく返せなかった。言い方を変えてもう一回。');
       t1 = performance.now();
       hist.push({ role: 'assistant', content: out }); saveHist(); pending = ''; render(); state('');
-      if (cfg.voiceOn) await speak(out); else afterReply();
+      if (cfg.voiceOn) setTimeout(() => speak(out)); else setTimeout(afterReply);   // speak after this turn is released, so a stuck sound never locks the room
     } catch (e) {
       hist.pop(); saveHist(); pending = ''; render(); $('text').value = text;
       state(e.message || 'つながらなかった。');
@@ -142,9 +142,11 @@
   let ctx = null, src = null;
   const audio = () => { if (!ctx) ctx = new (window.AudioContext || window.webkitAudioContext)(); if (ctx.state === 'suspended') ctx.resume(); return ctx; };
   const forTts = t => t.replace(/無名/g, 'むめい').replace(/[*#>`_~]/g, '');
-  async function tts(text) {
+  let lastVoice = '';   // which model / which way the style went, shown so fineri can tell a stand-in voice
+  const NAMES = { 'gemini-3.8-flash-tts': '標準（決めた声）', 'gemini-3.8-flash-lite-tts': '速い版', 'gemini-3.1-flash-tts-preview': '代わりの声（3.1）', 'gemini-2.5-flash-preview-tts': '代わりの声（2.5）' };
+  async function tts(text, only) {
     const key = get(KEYS.kGemini); if (!key) throw new Error('声の鍵がまだ。設定で入れると声で返すよ。');
-    const order = [...new Set([cfg.ttsPref, get('fineri.room.ttsModel'), ...TTS_MODELS].filter(Boolean))];
+    const order = only ? [cfg.ttsPref] : [...new Set([cfg.ttsPref, ...TTS_MODELS])];
     let last = '', busyMsg = '';
     for (const model of order) {
       // two body shapes: the 3.x style field, then the older "style in the text" form
@@ -154,12 +156,12 @@
         { contents: [{ role: 'user', parts: [{ text: cfg.style + '\n次のセリフをそのまま読んで：\n' + text }] }],
           generationConfig: { responseModalities: ['AUDIO'], speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: cfg.voice } } } } }
       ];
-      for (const body of bodies) {
+      for (const [bi, body] of bodies.entries()) {
         const r = await fetch('https://generativelanguage.googleapis.com/v1beta/models/' + model + ':generateContent', {
           method: 'POST', headers: { 'content-type': 'application/json', 'x-goog-api-key': key }, body: JSON.stringify(body) });
         const j = await r.json().catch(() => ({}));
         const part = j.candidates && j.candidates[0] && j.candidates[0].content && (j.candidates[0].content.parts || []).find(p => p.inlineData);
-        if (r.ok && part) { put('fineri.room.ttsModel', model); return part.inlineData; }
+        if (r.ok && part) { lastVoice = 'この声：' + (NAMES[model] || model) + (bi ? '・指示は文の頭に付けた形' : '・指示あり'); return part.inlineData; }
         last = r.status + ' ' + ((j.error && j.error.message) || '').slice(0, 100);
         if (r.status === 400 && /api key/i.test(last)) throw new Error('声の鍵が違うみたい。設定で入れ直して。');
         if (r.status === 429) { busyMsg = /day/i.test(last) ? '声の無料枠、今日の分を使い切った。夕方5時（日本時間）に戻る。文字は出てるよ。' : '声の無料枠が今いっぱい。1分くらい待つと戻る。文字は出てるよ。'; break; }
@@ -197,7 +199,10 @@
       const s = ctx.createBufferSource(); s.buffer = buf; s.playbackRate.value = cfg.rate;
       s.connect(g); g.connect(comp); comp.connect(ctx.destination);
       src = s; $('mic').classList.add('speak');
-      s.onended = () => { if (src === s) src = null; done(id === speakId); }; s.start();
+      let fin = false;
+      const end = () => { if (fin) return; fin = true; clearTimeout(guard); if (src === s) src = null; done(id === speakId); };
+      const guard = setTimeout(end, (buf.duration / cfg.rate) * 1000 + 1500);   // iPhone sometimes never says "ended"
+      s.onended = end; s.start();
     });
   }
   // first sentence goes to the voice right away; the rest is made while she is already talking
@@ -206,15 +211,15 @@
     if (!m || m[0].length >= t.length - 4) return [t];
     return [m[0], t.slice(m[0].length)];
   }
-  async function speak(text) {
+  async function speak(text, only) {
     hush(); session('playback'); audio();
     const id = speakId;
     try {
       state('声にしてる…');
-      const parts = [tts(forTts(text)).then(decode)];   // one request per reply: the free quota counts requests
+      const parts = [tts(forTts(text), only).then(decode)];   // one request per reply: the free quota counts requests
       for (const p of parts) {
         const buf = await p; if (id !== speakId) return;
-        state(t0 && t1 ? '頭 ' + ((t1 - t0) / 1000).toFixed(1) + '秒・声 ' + ((performance.now() - t1) / 1000).toFixed(1) + '秒' : ''); t0 = t1 = 0;
+        if (t0 && t1) lastTime = '（待ち時間：考える ' + ((t1 - t0) / 1000).toFixed(1) + '秒＋声づくり ' + ((performance.now() - t1) / 1000).toFixed(1) + '秒）'; t0 = t1 = 0; state(lastTime + (/代わり|速い/.test(lastVoice) ? '　' + lastVoice : ''));
         if (!await playBuf(buf, id)) return;
       }
       $('mic').classList.remove('speak');
@@ -235,10 +240,10 @@
     rec.onresult = e => { said = Array.from(e.results).map(x => x[0].transcript).join(''); $('text').value = said; };
     rec.onerror = e => { state(e.error === 'not-allowed' ? 'マイクが許可されてない。設定で許可して。' : e.error === 'no-speech' ? '聞こえなかった。' : '聞き取りが止まった（' + e.error + '）'); };
     rec.onend = () => { rec = null; session('playback'); $('mic').classList.remove('on'); $('mic').textContent = '話す'; if (said.trim()) { $('text').value = ''; ask(said); } };
-    try { rec.start(); $('mic').classList.add('on'); $('mic').textContent = '聞いてる'; state('話して。終わったら少し黙ると送るよ。'); }
+    try { rec.start(); $('mic').classList.add('on'); $('mic').textContent = '聞いてる'; state('話して。終わったら少し黙ると送るよ。' + lastTime); }
     catch (e) { rec = null; state('聞き取りを始められなかった。'); }
   }
-  $('mic').addEventListener('click', () => { if (src) { hush(); return; } listen(); });
+  $('mic').addEventListener('click', () => { if (src) hush(); if (ctx && ctx.state !== 'running') ctx.resume(); listen(); });
 
   $('form').addEventListener('submit', e => { e.preventDefault(); const t = $('text').value; $('text').value = ''; audio(); ask(t); });
   $('text').addEventListener('keydown', e => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); $('form').requestSubmit(); } });
