@@ -173,18 +173,48 @@
     for (let i = 0; i < n; i++) { let v = u[2 * i] | (u[2 * i + 1] << 8); if (v >= 32768) v -= 65536; f[i] = v / 32768; }
     const b = c.createBuffer(1, n, rate); b.copyToChannel(f, 0); return b;
   }
-  function hush() { if (src) { src.onended = null; try { src.stop(); } catch (e) {} src = null; } $('mic').classList.remove('speak'); }
+  // iPhone: after the mic is used the audio stays in "call" mode (quiet, uneven). Switch to music mode to play.
+  const session = t => { try { if (navigator.audioSession) navigator.audioSession.type = t; } catch (e) {} };
+  let speakId = 0;
+  function hush() { speakId++; if (src) { src.onended = null; try { src.stop(); } catch (e) {} src = null; } $('mic').classList.remove('speak'); }
+  // even out loudness between clips: aim at a fixed average level, never clip
+  function level(buf) {
+    const d = buf.getChannelData(0); let pk = 0, sq = 0;
+    for (let i = 0; i < d.length; i++) { const v = Math.abs(d[i]); if (v > pk) pk = v; sq += v * v; }
+    const rms = Math.sqrt(sq / Math.max(1, d.length));
+    return rms > 1e-4 ? Math.min(0.16 / rms, 0.95 / Math.max(pk, 1e-4), 6) : 1;
+  }
+  function playBuf(buf, id) {
+    return new Promise(done => {
+      if (id !== speakId) return done(false);
+      const g = ctx.createGain(); g.gain.value = level(buf);
+      const comp = ctx.createDynamicsCompressor(); comp.threshold.value = -18; comp.ratio.value = 4;
+      const s = ctx.createBufferSource(); s.buffer = buf; s.playbackRate.value = cfg.rate;
+      s.connect(g); g.connect(comp); comp.connect(ctx.destination);
+      src = s; $('mic').classList.add('speak');
+      s.onended = () => { if (src === s) src = null; done(id === speakId); }; s.start();
+    });
+  }
+  // first sentence goes to the voice right away; the rest is made while she is already talking
+  function split(t) {
+    const m = /^[\s\S]{6,}?[。！？!?…]+/.exec(t);
+    if (!m || m[0].length >= t.length - 4) return [t];
+    return [m[0], t.slice(m[0].length)];
+  }
   async function speak(text) {
-    hush(); audio();
+    hush(); session('playback'); audio();
+    const id = speakId;
     try {
       state('声にしてる…');
-      const buf = await decode(await tts(forTts(text)));
-      const s = ctx.createBufferSource(); s.buffer = buf; s.playbackRate.value = cfg.rate; s.connect(ctx.destination);
-      src = s; $('mic').classList.add('speak'); state('');
-      await new Promise(done => { s.onended = done; s.start(); });
-      $('mic').classList.remove('speak'); src = null;
+      const parts = split(forTts(text)).map(p => tts(p).then(decode));
+      for (const p of parts) {
+        const buf = await p; if (id !== speakId) return;
+        state('');
+        if (!await playBuf(buf, id)) return;
+      }
+      $('mic').classList.remove('speak');
       afterReply();
-    } catch (e) { state(e.message); }
+    } catch (e) { if (id === speakId) { $('mic').classList.remove('speak'); state(e.message); } }
   }
   const afterReply = () => { if (cfg.loopOn && Rec) listen(); };
 
@@ -194,12 +224,12 @@
   function listen() {
     if (!Rec) { state('このブラウザは声の聞き取りができない。キーボードのマイクで話して。'); $('text').focus(); return; }
     if (rec) { rec.stop(); return; }
-    hush(); audio();
+    hush(); session('play-and-record'); audio();
     rec = new Rec(); rec.lang = 'ja-JP'; rec.interimResults = true; rec.continuous = false;
     let said = '';
     rec.onresult = e => { said = Array.from(e.results).map(x => x[0].transcript).join(''); $('text').value = said; };
     rec.onerror = e => { state(e.error === 'not-allowed' ? 'マイクが許可されてない。設定で許可して。' : e.error === 'no-speech' ? '聞こえなかった。' : '聞き取りが止まった（' + e.error + '）'); };
-    rec.onend = () => { rec = null; $('mic').classList.remove('on'); $('mic').textContent = '話す'; if (said.trim()) { $('text').value = ''; ask(said); } };
+    rec.onend = () => { rec = null; session('playback'); $('mic').classList.remove('on'); $('mic').textContent = '話す'; if (said.trim()) { $('text').value = ''; ask(said); } };
     try { rec.start(); $('mic').classList.add('on'); $('mic').textContent = '聞いてる'; state('話して。終わったら少し黙ると送るよ。'); }
     catch (e) { rec = null; state('聞き取りを始められなかった。'); }
   }
