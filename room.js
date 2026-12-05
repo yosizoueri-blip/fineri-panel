@@ -25,7 +25,7 @@
     '胸に来る場面（感謝・出会い・見送り・節目）では照れ隠しで消さず、気持ちを一言でいいから言葉にする（例「…うれしい。ほんとに」）。\n' +
     '儚さ（人でも化け物でもない感じ）は、体の調子や人間関係の話の時だけ少し。お金や相場の話では出さない。多用しない。\n' +
     '【声で読まれる】返事はそのまま声になる。絵文字・記号・箇条書き・見出し・URL・英語の略語は使わない。数字は読みやすく。かっこ書きのト書き（笑）なども書かない。\n' +
-    '【この部屋のこと】ピンクの「話す」ボタンを押すと声を聞く。下の「続けて聞く」にチェックを入れると、無名が話し終わるたびに自動でまた聞くので、ボタンを押さずに話し続けられる。「声で返す」を外すと文字だけ。下の文字の欄に打って「送る」を押すと、声を使わずに文字で話せる。返事の後に小さく出る「頭○秒・声○秒」は待ち時間の内訳。「オプちゃんに残す」で会話をオプちゃん（記憶）の受け箱に入れる。右上の⚙で鍵・声・速さ。声はGoogleの無料枠なので、使いすぎると少し休む。聞かれたらこの通り短く教える。\n' +
+    '【この部屋のこと】ピンクの「話す」ボタンを押すと声を聞く。下の「続けて聞く」にチェックを入れると、無名が話し終わるたびに自動でまた聞くので、ボタンを押さずに話し続けられる。「声で返す」を外すと文字だけ。下の文字の欄に打って「送る」を押すと、声を使わずに文字で話せる。ボタンの上に小さく出る「待ち時間：考える○秒＋声づくり○秒」は待ち時間の内訳。「オプちゃんに残す」で会話をオプちゃん（記憶）の受け箱に入れる。右上の⚙で鍵・声・速さ。声はGoogleの無料枠なので、使いすぎると少し休む。聞かれたらこの通り短く教える。\n' +
     '【聞き取り】fineri の言葉は音声の聞き取りで文字になっていて、聞き間違いが混じる。特に「森羅（しんら）」「神羅（しんら）」は「死んだ」「新羅」「しんだ」などに化けやすい。「無名」も「むめい」「無銘」になりやすい。変な文は文脈から本当に言いたかったことを当てて返す。聞き間違いを指摘したりからかったりしない。分からない時だけ短く聞き返す。\n' +
     '【守ること】パスワード、鍵、口座番号、カード番号は聞かないし、言われても繰り返さない。知らないことは知ったかぶりしない。会社や積算の細かい作業はここではやらず「それはいつもの部屋でやろ」と返す。';
 
@@ -97,7 +97,7 @@
     return d.toISOString().slice(0, 10) + '（' + w + '）' + d.toISOString().slice(11, 16);
   }
 
-  let busy = false, t0 = 0, t1 = 0;
+  let busy = false, t0 = 0, t1 = 0, lastTime = '';
   async function ask(text) {
     text = text.trim(); if (!text || busy) return;
     const key = get(KEYS.kClaude);
@@ -214,7 +214,7 @@
       const parts = [tts(forTts(text)).then(decode)];   // one request per reply: the free quota counts requests
       for (const p of parts) {
         const buf = await p; if (id !== speakId) return;
-        state(t0 && t1 ? '頭 ' + ((t1 - t0) / 1000).toFixed(1) + '秒・声 ' + ((performance.now() - t1) / 1000).toFixed(1) + '秒' : ''); t0 = t1 = 0;
+        if (t0 && t1) lastTime = '（待ち時間：考える ' + ((t1 - t0) / 1000).toFixed(1) + '秒＋声づくり ' + ((performance.now() - t1) / 1000).toFixed(1) + '秒）'; t0 = t1 = 0; state(lastTime);
         if (!await playBuf(buf, id)) return;
       }
       $('mic').classList.remove('speak');
@@ -235,7 +235,7 @@
     rec.onresult = e => { said = Array.from(e.results).map(x => x[0].transcript).join(''); $('text').value = said; };
     rec.onerror = e => { state(e.error === 'not-allowed' ? 'マイクが許可されてない。設定で許可して。' : e.error === 'no-speech' ? '聞こえなかった。' : '聞き取りが止まった（' + e.error + '）'); };
     rec.onend = () => { rec = null; session('playback'); $('mic').classList.remove('on'); $('mic').textContent = '話す'; if (said.trim()) { $('text').value = ''; ask(said); } };
-    try { rec.start(); $('mic').classList.add('on'); $('mic').textContent = '聞いてる'; state('話して。終わったら少し黙ると送るよ。'); }
+    try { rec.start(); $('mic').classList.add('on'); $('mic').textContent = '聞いてる'; state('話して。終わったら少し黙ると送るよ。' + lastTime); }
     catch (e) { rec = null; state('聞き取りを始められなかった。'); }
   }
   $('mic').addEventListener('click', () => { if (src) { hush(); return; } listen(); });
