@@ -8,7 +8,7 @@
   // keys (Gemini and GitHub are shared with the panel's old voice box)
   const KEYS = { kClaude: 'fineri.claudeKey', kGemini: 'fineri.geminiKey', kGh: 'fineri.voiceToken' };
   const S = { model: 'fineri.room.model', voice: 'fineri.room.voice', style: 'fineri.room.style', rate: 'fineri.room.rate',
-    voiceOn: 'fineri.room.voiceOn', loopOn: 'fineri.room.loopOn', hist: 'fineri.room.history', brief: 'fineri.voiceBrief' };
+    voiceOn: 'fineri.room.voiceOn', loopOn: 'fineri.room.loopOn', hist: 'fineri.room.history', ttsPref: 'fineri.room.ttsPref', brief: 'fineri.voiceBrief' };
   const R24 = '14歳の日本人の少女。今より少し高くて若々しい声、少し早口。ぶっきらぼうでそっけない。照れ隠し。最後の一言だけ小さく甘える。';
   const VOICES = ['Leda', 'Laomedeia', 'Aoede', 'Kore', 'Zephyr', 'Autonoe', 'Despina', 'Erinome', 'Achernar', 'Sulafat', 'Callirrhoe', 'Pulcherrima', 'Vindemiatrix', 'Gacrux'];
   // each model has its own free quota, so when one is used up the next one speaks
@@ -25,7 +25,7 @@
     '胸に来る場面（感謝・出会い・見送り・節目）では照れ隠しで消さず、気持ちを一言でいいから言葉にする（例「…うれしい。ほんとに」）。\n' +
     '儚さ（人でも化け物でもない感じ）は、体の調子や人間関係の話の時だけ少し。お金や相場の話では出さない。多用しない。\n' +
     '【声で読まれる】返事はそのまま声になる。絵文字・記号・箇条書き・見出し・URL・英語の略語は使わない。数字は読みやすく。かっこ書きのト書き（笑）なども書かない。\n' +
-    '【この部屋のこと】ピンクの「話す」ボタンを押すと声を聞く。下の「続けて聞く」にチェックを入れると、無名が話し終わるたびに自動でまた聞くので、ボタンを押さずに話し続けられる。「声で返す」を外すと文字だけ。「オプちゃんに残す」で会話をオプちゃん（記憶）の受け箱に入れる。右上の⚙で鍵・声・速さ。声はGoogleの無料枠なので、使いすぎると少し休む。聞かれたらこの通り短く教える。\n' +
+    '【この部屋のこと】ピンクの「話す」ボタンを押すと声を聞く。下の「続けて聞く」にチェックを入れると、無名が話し終わるたびに自動でまた聞くので、ボタンを押さずに話し続けられる。「声で返す」を外すと文字だけ。下の文字の欄に打って「送る」を押すと、声を使わずに文字で話せる。返事の後に小さく出る「頭○秒・声○秒」は待ち時間の内訳。「オプちゃんに残す」で会話をオプちゃん（記憶）の受け箱に入れる。右上の⚙で鍵・声・速さ。声はGoogleの無料枠なので、使いすぎると少し休む。聞かれたらこの通り短く教える。\n' +
     '【聞き取り】fineri の言葉は音声の聞き取りで文字になっていて、聞き間違いが混じる。特に「森羅（しんら）」「神羅（しんら）」は「死んだ」「新羅」「しんだ」などに化けやすい。「無名」も「むめい」「無銘」になりやすい。変な文は文脈から本当に言いたかったことを当てて返す。聞き間違いを指摘したりからかったりしない。分からない時だけ短く聞き返す。\n' +
     '【守ること】パスワード、鍵、口座番号、カード番号は聞かないし、言われても繰り返さない。知らないことは知ったかぶりしない。会社や積算の細かい作業はここではやらず「それはいつもの部屋でやろ」と返す。';
 
@@ -36,6 +36,7 @@
     get model() { return get(S.model) || 'claude-opus-5-5'; },
     get voice() { return get(S.voice) || 'Leda'; },
     get style() { return get(S.style) || R24; },
+    get ttsPref() { return get(S.ttsPref) || 'gemini-3.8-flash-tts'; },
     get rate() { return +get(S.rate) || 1; },
     get voiceOn() { return get(S.voiceOn) !== '0'; },
     get loopOn() { return get(S.loopOn) === '1'; }
@@ -45,7 +46,7 @@
     $('kClaudeS').textContent = tail(get(KEYS.kClaude));
     $('kGeminiS').textContent = tail(get(KEYS.kGemini)) + (get(KEYS.kGemini) ? '' : ' なくても文字で話せる。');
     $('kGhS').textContent = tail(get(KEYS.kGh)) + (get(KEYS.kGh) ? '' : ' 入れると無名がオプちゃんのメモを読んでから話す。');
-    $('model').value = cfg.model; $('vName').value = cfg.voice; $('vStyle').value = cfg.style;
+    $('model').value = cfg.model; $('vName').value = cfg.voice; $('vModel').value = cfg.ttsPref; $('vStyle').value = cfg.style;
     $('vRate').value = cfg.rate; $('vRateV').textContent = Math.round(cfg.rate * 100) + '%';
   }
   document.querySelectorAll('[data-save]').forEach(b => b.addEventListener('click', () => {
@@ -54,6 +55,7 @@
   document.querySelectorAll('[data-del]').forEach(b => b.addEventListener('click', () => { put(KEYS[b.dataset.del], ''); showSet(); }));
   $('model').addEventListener('change', () => put(S.model, $('model').value));
   $('vName').addEventListener('change', () => put(S.voice, $('vName').value));
+  $('vModel').addEventListener('change', () => put(S.ttsPref, $('vModel').value === 'gemini-3.8-flash-tts' ? '' : $('vModel').value));
   $('vStyle').addEventListener('change', () => put(S.style, $('vStyle').value.trim() === R24 ? '' : $('vStyle').value.trim()));
   $('vRate').addEventListener('input', () => { put(S.rate, $('vRate').value); $('vRateV').textContent = Math.round(cfg.rate * 100) + '%'; });
   $('vReset').addEventListener('click', () => { put(S.voice, ''); put(S.style, ''); put(S.rate, ''); showSet(); });
@@ -95,13 +97,13 @@
     return d.toISOString().slice(0, 10) + '（' + w + '）' + d.toISOString().slice(11, 16);
   }
 
-  let busy = false;
+  let busy = false, t0 = 0, t1 = 0;
   async function ask(text) {
     text = text.trim(); if (!text || busy) return;
     const key = get(KEYS.kClaude);
     if (!key) { showSet(); dlg.showModal(); state('先に設定で「頭（Claude）の鍵」を入れて。'); return; }
     busy = true; $('send').disabled = true;
-    hist.push({ role: 'user', content: text }); saveHist(); pending = '…'; render(); state('考えてる…');
+    hist.push({ role: 'user', content: text }); saveHist(); pending = '…'; render(); state('考えてる…'); t0 = performance.now();
     if (memo === null) memo = await brief();
     const system = PERSONA + '\n\n今は日本時間 ' + nowJst() + '。' +
       (memo ? '\n\n【オプちゃん（記憶）からのメモ。fineri について知っていること。メモがあるとは言わない】\n' + memo : '');
@@ -119,6 +121,7 @@
       if (!r.ok) throw new Error(errText(r.status, j));
       const out = (j.content || []).filter(b => b.type === 'text').map(b => b.text).join('').trim();
       if (j.stop_reason === 'refusal' || !out) throw new Error('うまく返せなかった。言い方を変えてもう一回。');
+      t1 = performance.now();
       hist.push({ role: 'assistant', content: out }); saveHist(); pending = ''; render(); state('');
       if (cfg.voiceOn) await speak(out); else afterReply();
     } catch (e) {
@@ -141,8 +144,7 @@
   const forTts = t => t.replace(/無名/g, 'むめい').replace(/[*#>`_~]/g, '');
   async function tts(text) {
     const key = get(KEYS.kGemini); if (!key) throw new Error('声の鍵がまだ。設定で入れると声で返すよ。');
-    const saved = get('fineri.room.ttsModel');
-    const order = saved ? [saved].concat(TTS_MODELS.filter(m => m !== saved)) : TTS_MODELS;
+    const order = [...new Set([cfg.ttsPref, get('fineri.room.ttsModel'), ...TTS_MODELS].filter(Boolean))];
     let last = '', busyMsg = '';
     for (const model of order) {
       // two body shapes: the 3.x style field, then the older "style in the text" form
@@ -212,7 +214,7 @@
       const parts = [tts(forTts(text)).then(decode)];   // one request per reply: the free quota counts requests
       for (const p of parts) {
         const buf = await p; if (id !== speakId) return;
-        state('');
+        state(t0 && t1 ? '頭 ' + ((t1 - t0) / 1000).toFixed(1) + '秒・声 ' + ((performance.now() - t1) / 1000).toFixed(1) + '秒' : ''); t0 = t1 = 0;
         if (!await playBuf(buf, id)) return;
       }
       $('mic').classList.remove('speak');

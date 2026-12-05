@@ -60,6 +60,7 @@
 
     <h3>声の作り</h3>
     <div class="row"><span class="hint">声：</span><select id="vName"></select></div>
+    <div class="row"><span class="hint">声の作り手：</span><select id="vModel"><option value="gemini-3.8-flash-tts">標準（ていねい）</option><option value="gemini-3.8-flash-lite-tts">速い（Flash-Lite）</option></select></div>
     <label class="hint" for="vStyle">声の指示（R2-4）</label>
     <textarea id="vStyle" rows="3"></textarea>
     <div class="row"><span class="hint">速さ：</span><input id="vRate" type="range" min="0.85" max="1.25" step="0.01"><span class="hint" id="vRateV"></span></div>
@@ -71,6 +72,6 @@
     <div class="row end"><button value="close">閉じる</button></div>
   </form>
 </dialog>
-<script src="room.js?v=4"></script>
+<script src="room.js?v=5"></script>
 </body>
 </html>
