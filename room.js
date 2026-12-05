@@ -59,7 +59,7 @@
   $('vStyle').addEventListener('change', () => put(S.style, $('vStyle').value.trim() === R24 ? '' : $('vStyle').value.trim()));
   $('vRate').addEventListener('input', () => { put(S.rate, $('vRate').value); $('vRateV').textContent = Math.round(cfg.rate * 100) + '%'; });
   $('vReset').addEventListener('click', () => { put(S.voice, ''); put(S.style, ''); put(S.rate, ''); showSet(); });
-  $('vTest').addEventListener('click', () => speak('……なに。私は無名。アンタの声、ちゃんと聞こえてるから。'));
+  $('vTest').addEventListener('click', async () => { await speak('……なに。私は無名。アンタの声、ちゃんと聞こえてるから。', true); $('info').textContent = lastVoice; });
   $('clear').addEventListener('click', () => { hist = []; saveHist(); render(); dlg.close(); state('最初から。'); });
   $('setBtn').addEventListener('click', () => { showSet(); dlg.showModal(); });
   $('voiceOn').checked = cfg.voiceOn; $('voiceOn').addEventListener('change', () => put(S.voiceOn, $('voiceOn').checked ? '' : '0'));
@@ -142,9 +142,11 @@
   let ctx = null, src = null;
   const audio = () => { if (!ctx) ctx = new (window.AudioContext || window.webkitAudioContext)(); if (ctx.state === 'suspended') ctx.resume(); return ctx; };
   const forTts = t => t.replace(/無名/g, 'むめい').replace(/[*#>`_~]/g, '');
-  async function tts(text) {
+  let lastVoice = '';   // which model / which way the style went, shown so fineri can tell a stand-in voice
+  const NAMES = { 'gemini-3.8-flash-tts': '標準（決めた声）', 'gemini-3.8-flash-lite-tts': '速い版', 'gemini-3.1-flash-tts-preview': '代わりの声（3.1）', 'gemini-2.5-flash-preview-tts': '代わりの声（2.5）' };
+  async function tts(text, only) {
     const key = get(KEYS.kGemini); if (!key) throw new Error('声の鍵がまだ。設定で入れると声で返すよ。');
-    const order = [...new Set([cfg.ttsPref, get('fineri.room.ttsModel'), ...TTS_MODELS].filter(Boolean))];
+    const order = only ? [cfg.ttsPref] : [...new Set([cfg.ttsPref, ...TTS_MODELS])];
     let last = '', busyMsg = '';
     for (const model of order) {
       // two body shapes: the 3.x style field, then the older "style in the text" form
@@ -154,12 +156,12 @@
         { contents: [{ role: 'user', parts: [{ text: cfg.style + '\n次のセリフをそのまま読んで：\n' + text }] }],
           generationConfig: { responseModalities: ['AUDIO'], speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: cfg.voice } } } } }
       ];
-      for (const body of bodies) {
+      for (const [bi, body] of bodies.entries()) {
         const r = await fetch('https://generativelanguage.googleapis.com/v1beta/models/' + model + ':generateContent', {
           method: 'POST', headers: { 'content-type': 'application/json', 'x-goog-api-key': key }, body: JSON.stringify(body) });
         const j = await r.json().catch(() => ({}));
         const part = j.candidates && j.candidates[0] && j.candidates[0].content && (j.candidates[0].content.parts || []).find(p => p.inlineData);
-        if (r.ok && part) { put('fineri.room.ttsModel', model); return part.inlineData; }
+        if (r.ok && part) { lastVoice = 'この声：' + (NAMES[model] || model) + (bi ? '・指示は文の頭に付けた形' : '・指示あり'); return part.inlineData; }
         last = r.status + ' ' + ((j.error && j.error.message) || '').slice(0, 100);
         if (r.status === 400 && /api key/i.test(last)) throw new Error('声の鍵が違うみたい。設定で入れ直して。');
         if (r.status === 429) { busyMsg = /day/i.test(last) ? '声の無料枠、今日の分を使い切った。夕方5時（日本時間）に戻る。文字は出てるよ。' : '声の無料枠が今いっぱい。1分くらい待つと戻る。文字は出てるよ。'; break; }
@@ -206,15 +208,15 @@
     if (!m || m[0].length >= t.length - 4) return [t];
     return [m[0], t.slice(m[0].length)];
   }
-  async function speak(text) {
+  async function speak(text, only) {
     hush(); session('playback'); audio();
     const id = speakId;
     try {
       state('声にしてる…');
-      const parts = [tts(forTts(text)).then(decode)];   // one request per reply: the free quota counts requests
+      const parts = [tts(forTts(text), only).then(decode)];   // one request per reply: the free quota counts requests
       for (const p of parts) {
         const buf = await p; if (id !== speakId) return;
-        if (t0 && t1) lastTime = '（待ち時間：考える ' + ((t1 - t0) / 1000).toFixed(1) + '秒＋声づくり ' + ((performance.now() - t1) / 1000).toFixed(1) + '秒）'; t0 = t1 = 0; state(lastTime);
+        if (t0 && t1) lastTime = '（待ち時間：考える ' + ((t1 - t0) / 1000).toFixed(1) + '秒＋声づくり ' + ((performance.now() - t1) / 1000).toFixed(1) + '秒）'; t0 = t1 = 0; state(lastTime + (/代わり|速い/.test(lastVoice) ? '　' + lastVoice : ''));
         if (!await playBuf(buf, id)) return;
       }
       $('mic').classList.remove('speak');
