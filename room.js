@@ -92,6 +92,11 @@
   }
   let memo = null;
 
+  const HEADS = { 'claude-opus-5-5': 'Opus 5.5', 'claude-sonnet-5-5': 'Sonnet 5.5' };
+  // the settings in words, for the log and for 無名 herself (so she can say what is set now)
+  const setWords = () => '頭 ' + (HEADS[cfg.model] || cfg.model) + '・声の作り手 ' + (cfg.ttsPref === 'gemini-3.8-flash-lite-tts' ? '速い（Flash-Lite）' : '標準') +
+    '・声 ' + cfg.voice + '・速さ ' + Math.round(cfg.rate * 100) + '%・声で返す ' + (cfg.voiceOn ? 'オン' : 'オフ') + '・続けて聞く ' + (cfg.loopOn ? 'オン' : 'オフ') +
+    (cfg.style.trim() === R24 ? '・声の指示 R2-4' : '・声の指示 変えてある');
   function nowJst() {
     const d = new Date(Date.now() + 9 * 3600e3), w = '日月火水木金土'[d.getUTCDay()];
     return d.toISOString().slice(0, 10) + '（' + w + '）' + d.toISOString().slice(11, 16);
@@ -105,9 +110,9 @@
     busy = true; $('send').disabled = true;
     hist.push({ role: 'user', content: text }); saveHist(); pending = '…'; render(); state('考えてる…'); t0 = performance.now();
     if (memo === null) memo = await brief();
-    const system = PERSONA + '\n\n今は日本時間 ' + nowJst() + '。' +
+    const system = PERSONA + '\n\n今は日本時間 ' + nowJst() + '。\n今のこの部屋の設定：' + setWords() + '。聞かれたらこれで答える。' +
       (memo ? '\n\n【オプちゃん（記憶）からのメモ。fineri について知っていること。メモがあるとは言わない】\n' + memo : '');
-    const messages = hist.slice(-MAX_TURNS);
+    const messages = hist.slice(-MAX_TURNS).map(m => ({ role: m.role, content: m.content }));
     while (messages.length && messages[0].role !== 'user') messages.shift();
     try {
       const r = await fetch('https://api.anthropic.com/v1/messages', {
@@ -123,6 +128,7 @@
       if (j.stop_reason === 'refusal' || !out) throw new Error('うまく返せなかった。言い方を変えてもう一回。');
       t1 = performance.now();
       hist.push({ role: 'assistant', content: out }); saveHist(); pending = ''; render(); state('');
+      if (!cfg.voiceOn) note('考える ' + ((t1 - t0) / 1000).toFixed(1) + '秒・文字だけ');
       if (cfg.voiceOn) setTimeout(() => speak(out)); else setTimeout(afterReply);   // speak after this turn is released, so a stuck sound never locks the room
     } catch (e) {
       hist.pop(); saveHist(); pending = ''; render(); $('text').value = text;
@@ -219,13 +225,19 @@
       const parts = [tts(forTts(text), only).then(decode)];   // one request per reply: the free quota counts requests
       for (const p of parts) {
         const buf = await p; if (id !== speakId) return;
-        if (t0 && t1) lastTime = '（待ち時間：考える ' + ((t1 - t0) / 1000).toFixed(1) + '秒＋声づくり ' + ((performance.now() - t1) / 1000).toFixed(1) + '秒）'; t0 = t1 = 0; state(lastTime + (/代わり|速い/.test(lastVoice) ? '　' + lastVoice : ''));
+        if (t0 && t1) {
+          const a = ((t1 - t0) / 1000).toFixed(1), b = ((performance.now() - t1) / 1000).toFixed(1);
+          lastTime = '（待ち時間：考える ' + a + '秒＋声づくり ' + b + '秒）';
+          note('考える ' + a + '秒＋声づくり ' + b + '秒・' + lastVoice.replace('この声：', ''));
+        } t0 = t1 = 0; state(lastTime + (/代わり|速い/.test(lastVoice) ? '　' + lastVoice : ''));
         if (!await playBuf(buf, id)) return;
       }
       $('mic').classList.remove('speak');
       afterReply();
     } catch (e) { if (id === speakId) { $('mic').classList.remove('speak'); state(e.message); } }
   }
+  // what this reply was made with, kept beside it so the log shows it (never sent to the head)
+  function note(t) { const m = hist[hist.length - 1]; if (m && m.role === 'assistant') { m.m = t + '・' + (HEADS[cfg.model] || cfg.model); saveHist(); } }
   const afterReply = () => { if (cfg.loopOn && Rec) listen(); };
 
   /* ---------- voice in: the browser's own speech recognition (iPhone Safari: needs Siri & Dictation on) ---------- */
@@ -254,7 +266,8 @@
     const d = new Date(Date.now() + 9 * 3600e3).toISOString(), day = d.slice(0, 10), hm = d.slice(11, 16).replace(':', '');
     let body = '---\ntype: room-talk\ndate: ' + day + '\nwith: 無名\n---\n# ' + day + ' ' + d.slice(11, 16) + ' 無名の部屋\n\n' +
       '> 無名へ：部屋での会話。読んだら要点を [[40_Conversations]] に移してね。\n\n' +
-      hist.map(m => '- **' + (m.role === 'user' ? 'fineri' : '無名') + '**: ' + m.content.trim().replace(/\n+/g, ' ')).join('\n') + '\n';
+      '> 残した時の設定：' + setWords() + '\n\n' +
+      hist.map(m => '- **' + (m.role === 'user' ? 'fineri' : '無名') + '**: ' + m.content.trim().replace(/\n+/g, ' ') + (m.m ? ' （' + m.m + '）' : '')).join('\n') + '\n';
     if (body.length > 7000) body = body.slice(0, 7000) + '\n\n（長いので途中まで）\n';
     location.href = 'obsidian://new?vault=fineri-vault&file=' + encodeURIComponent('00_Inbox/' + day + '-' + hm + '-room') + '&content=' + encodeURIComponent(body);
     state('オプちゃんに入れたよ。');
