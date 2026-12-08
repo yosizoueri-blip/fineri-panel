@@ -1,7 +1,7 @@
 /* FINERI v2 — ARC CORE */
 (function () {
   'use strict';
-  const VERSION = '3.61';
+  const VERSION = '3.62';
   // the change log lives in the private vault (50_Knowledge/panel-log.md); the LOG button opens it there
 
   const load = (k, d) => { try { const v = localStorage.getItem(k); return v === null ? d : JSON.parse(v); } catch (e) { return d; } };
@@ -283,8 +283,14 @@
       if (performance.now() - earthCache.at > 1500 || earthCache.key !== key) { renderEarth(R, top, H); earthCache.at = performance.now(); earthCache.key = key; }
       ex.drawImage(earthCache.cv, gx - R, top);
     }
-    const atm = ex.createRadialGradient(gx, gy, R * .97, gx, gy, R * 1.08); atm.addColorStop(0, 'rgba(120,180,255,.5)'); atm.addColorStop(1, 'rgba(120,180,255,0)');
-    ex.fillStyle = atm; ex.beginPath(); ex.arc(gx, gy, R * 1.08, 0, TAU); ex.fill();
+    // a new message in the forest chat (signal.elf): the earth's halo turns white and breathes. No text, just a cue.
+    const elfOn = signal.elf || signal.test === 'elf', pu = reduce ? 1 : .6 + .4 * Math.sin(t * .0025), aR = elfOn ? R * (1.1 + .04 * pu) : R * 1.08;
+    const atm = ex.createRadialGradient(gx, gy, R * .97, gx, gy, aR);
+    if (elfOn) { atm.addColorStop(0, 'rgba(255,255,255,' + (.95 * pu) + ')'); atm.addColorStop(.4, 'rgba(235,245,255,' + (.5 * pu) + ')'); atm.addColorStop(1, 'rgba(255,255,255,0)'); }
+    else { atm.addColorStop(0, 'rgba(120,180,255,.5)'); atm.addColorStop(1, 'rgba(120,180,255,0)'); }
+    ex.fillStyle = atm; ex.beginPath(); ex.arc(gx, gy, aR, 0, TAU); ex.fill();
+    if (elfOn) { const ov = ex.createRadialGradient(gx, gy, R * .2, gx, gy, R * 1.3); ov.addColorStop(0, 'rgba(255,255,255,' + (.18 * pu) + ')'); ov.addColorStop(.72, 'rgba(255,255,255,' + (.45 * pu) + ')'); ov.addColorStop(.78, 'rgba(255,255,255,' + (.35 * pu) + ')'); ov.addColorStop(1, 'rgba(255,255,255,0)');
+      ex.save(); ex.globalCompositeOperation = 'lighter'; ex.fillStyle = ov; ex.beginPath(); ex.arc(gx, gy, R * 1.3, 0, TAU); ex.fill(); ex.restore(); }
     // in front of the earth
     bodies.filter(([o]) => o.z > 0).sort((p, q) => p[0].z - q[0].z).forEach(([o, f]) => f(o));
   }
@@ -314,7 +320,7 @@
 
   /* ---------- core: rings + crystal ---------- */
   const core = $('core'), cx = core.getContext('2d');
-  let signal = { btc: 0, nk: 0, test: null, report: null };
+  let signal = { btc: 0, nk: 0, test: null, report: null, elf: false };
   function crystalMode() {
     if (signal.test !== null) return signal.test;
     const s = [signal.btc, signal.nk].filter(v => Math.abs(v) >= 5);
@@ -650,6 +656,12 @@
       const j = await r.json(); signal.report = j.at || null; } catch (e) {}
     $('gemBtn').classList.toggle('on', reportOn());
   }
+  // forest chat cue: the shinra thread writes only {"on":true|false} to main/elf.json (no names, no text).
+  async function elf() {
+    try { const r = await fetch('https://raw.githubusercontent.com/yosizoueri-blip/fineri-panel/main/elf.json?t=' + Date.now(), { cache: 'no-store' });
+      const j = await r.json(); signal.elf = !!j.on; } catch (e) {}
+  }
+  elf(); setInterval(elf, 3 * 60e3);
   $('gemBtn').addEventListener('click', () => {
     if (!reportOn()) return;
     try { if (signal.report) localStorage.setItem('fineri.reportSeen', signal.report); } catch (e) {}
