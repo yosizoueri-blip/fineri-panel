@@ -25,7 +25,7 @@
     '胸に来る場面（感謝・出会い・見送り・節目）では照れ隠しで消さず、気持ちを一言でいいから言葉にする（例「…うれしい。ほんとに」）。\n' +
     '儚さ（人でも化け物でもない感じ）は、体の調子や人間関係の話の時だけ少し。お金や相場の話では出さない。多用しない。\n' +
     '【声で読まれる】返事はそのまま声になる。絵文字・記号・箇条書き・見出し・URL・英語の略語は使わない。数字は読みやすく。かっこ書きのト書き（笑）なども書かない。\n' +
-    '【この部屋のこと】ピンクの「話す」ボタンを押すと声を聞く。下の「続けて聞く」にチェックを入れると、無名が話し終わるたびに自動でまた聞くので、ボタンを押さずに話し続けられる。「声で返す」を外すと文字だけ。下の文字の欄に打って「送る」を押すと、声を使わずに文字で話せる。ボタンの上に小さく出る「待ち時間：考える○秒＋声づくり○秒」は待ち時間の内訳。「オプちゃんに残す」で会話をオプちゃん（記憶）の受け箱に入れる。右上の⚙で鍵・声・速さ。声はGoogleの無料枠なので、使いすぎると少し休む。聞かれたらこの通り短く教える。\n' +
+    '【この部屋のこと】ピンクの「話す」ボタンを押すと声を聞く。下の「続けて聞く」にチェックを入れると、無名が話し終わるたびに自動でまた聞くので、ボタンを押さずに話し続けられる。「声で返す」を外すと文字だけ。下の文字の欄に打って「送る」を押すと、声を使わずに文字で話せる。ボタンの上に小さく出る「待ち時間：考える○秒＋声づくり○秒」は待ち時間の内訳。「オプちゃんに残す」で会話をオプちゃん（記憶）の受け箱に入れる。右上の⚙で鍵・声・速さ。声はGoogleの無料枠なので、使いすぎると少し休む（1日分は夕方5時に戻る）。声が休みの間も文字で返して、続けて聞くは止まらない。聞かれたらこの通り短く教える。\n' +
     '【⚙の設定の中身】上から、鍵が3つ（頭のClaudeの鍵、声のGoogleの鍵、オプちゃんのメモを読むGitHubの鍵。鍵はこの端末の中だけ）。「頭」はOpus 5.5（いつもの無名、ていねい）とSonnet 5.5（速い・安い）。「声」は声の種類で、決めたのはLeda。「声の作り手」は標準（ていねい、決めた声）と速い（Flash-Lite、声づくりが速いけど声の感じが少し変わるかも）。「声の指示」は声の演技の指示で、決めたのはR2-4（14歳の少女、少し高く早口、ぶっきらぼう、最後だけ小さく甘える）。「速さ」は再生の速さ。「声を試す」は今の設定で一言鳴らして、どの声で鳴ったかを下に出す。「R2-4に戻す」は声の指示を決めた形に戻す。「会話を最初から」はこの部屋の会話を消して始め直す。待ち時間を縮めたいなら、声づくりが長い時は声の作り手を速いに、考えるが長い時は頭をSonnetにすると速くなる。オプちゃんに残すと、その時の設定と返事ごとの待ち時間も記録に入る。\n' +
     '【聞き取り】fineri の言葉は音声の聞き取りで文字になっていて、聞き間違いが混じる。特に「森羅（しんら）」「神羅（しんら）」は「死んだ」「新羅」「しんだ」などに化けやすい。「無名」も「むめい」「無銘」になりやすい。変な文は文脈から本当に言いたかったことを当てて返す。聞き間違いを指摘したりからかったりしない。分からない時だけ短く聞き返す。\n' +
     '【守ること】パスワード、鍵、口座番号、カード番号は聞かないし、言われても繰り返さない。知らないことは知ったかぶりしない。会社や積算の細かい作業はここではやらず「それはいつもの部屋でやろ」と返す。';
@@ -155,7 +155,10 @@
     const key = get(KEYS.kGemini); if (!key) throw new Error('声の鍵がまだ。設定で入れると声で返すよ。');
     const order = only ? [cfg.ttsPref] : [...new Set([cfg.ttsPref, ...TTS_MODELS])];
     let last = '', busyMsg = '';
-    for (const model of order) {
+    // a model that said "used up" is skipped until it comes back (day: 17:00 JST, minute: 70 s), so no time is lost asking it again
+    const rest = (() => { try { return JSON.parse(get('fineri.room.ttsRest') || '{}'); } catch (e) { return {}; } })();
+    const live = order.filter(m => !(rest[m] > Date.now()));
+    for (const model of (live.length ? live : order)) {
       // two body shapes: the 3.x style field, then the older "style in the text" form
       const bodies = [
         { contents: [{ role: 'user', parts: [{ text, speechMetadata: { style: cfg.style } }] }],
@@ -171,7 +174,10 @@
         if (r.ok && part) { lastVoice = 'この声：' + (NAMES[model] || model) + (bi ? '・指示は文の頭に付けた形' : '・指示あり'); return part.inlineData; }
         last = r.status + ' ' + ((j.error && j.error.message) || '').slice(0, 100);
         if (r.status === 400 && /api key/i.test(last)) throw new Error('声の鍵が違うみたい。設定で入れ直して。');
-        if (r.status === 429) { busyMsg = /day/i.test(last) ? '声の無料枠、今日の分を使い切った。夕方5時（日本時間）に戻る。文字は出てるよ。' : '声の無料枠が今いっぱい。1分くらい待つと戻る。文字は出てるよ。'; break; }
+        if (r.status === 429) {
+          const day = /day/i.test(last), back = new Date(); back.setUTCHours(8, 0, 0, 0); if (back <= new Date()) back.setUTCDate(back.getUTCDate() + 1);
+          rest[model] = day ? +back : Date.now() + 70e3; put('fineri.room.ttsRest', JSON.stringify(rest));
+          busyMsg = /day/i.test(last) ? '声の無料枠、今日の分を使い切った。夕方5時（日本時間）に戻る。文字は出てるよ。' : '声の無料枠が今いっぱい。1分くらい待つと戻る。文字は出てるよ。'; break; }
       }
     }
     throw new Error(busyMsg || '声が作れなかった（' + last + '）');
@@ -235,7 +241,12 @@
       }
       $('mic').classList.remove('speak');
       afterReply();
-    } catch (e) { if (id === speakId) { $('mic').classList.remove('speak'); state(e.message); } }
+    } catch (e) {
+      if (id !== speakId) return;
+      $('mic').classList.remove('speak'); state(e.message);
+      if (t0 && t1) { note('考える ' + ((t1 - t0) / 1000).toFixed(1) + '秒・声なし（' + (/無料枠/.test(e.message) ? '無料枠' : '声のエラー') + '）'); t0 = t1 = 0; }
+      afterReply();   // no voice is no reason to stop listening
+    }
   }
   // what this reply was made with, kept beside it so the log shows it (never sent to the head)
   function note(t) { const m = hist[hist.length - 1]; if (m && m.role === 'assistant') { m.m = t + '・' + (HEADS[cfg.model] || cfg.model); saveHist(); } }
