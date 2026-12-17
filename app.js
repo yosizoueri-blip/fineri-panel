@@ -1,7 +1,7 @@
 /* FINERI v2 — ARC CORE */
 (function () {
   'use strict';
-  const VERSION = '3.62';
+  const VERSION = '3.63';
   // the change log lives in the private vault (50_Knowledge/panel-log.md); the LOG button opens it there
 
   const load = (k, d) => { try { const v = localStorage.getItem(k); return v === null ? d : JSON.parse(v); } catch (e) { return d; } };
@@ -949,5 +949,17 @@
   document.body.classList.toggle('eco', eco);
   if (eco) requestAnimationFrame(t => drawAll(t)); else requestAnimationFrame(frame);
   if (reduce) setInterval(() => frame(performance.now()), 30000);
+  // v3.63: iPhone still let you drag the whole screen down and it sprang back (only the top layer moved).
+  // Stop a one-finger drag unless it is inside something that really scrolls (page lists, text boxes).
+  document.addEventListener('touchmove', e => {
+    if (e.touches.length > 1) return;
+    for (let el = e.target; el && el !== document.body; el = el.parentElement) {
+      if (el.tagName === 'TEXTAREA' || el.tagName === 'INPUT') return;
+      const cs = getComputedStyle(el);
+      if (/(auto|scroll)/.test(cs.overflowY) && el.scrollHeight > el.clientHeight + 1) return;
+      if (/(auto|scroll)/.test(cs.overflowX) && el.scrollWidth > el.clientWidth + 1) return;
+    }
+    e.preventDefault();
+  }, { passive: false });
   if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
 })();
