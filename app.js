@@ -1,7 +1,7 @@
 /* FINERI v2 — ARC CORE */
 (function () {
   'use strict';
-  const VERSION = '3.67';
+  const VERSION = '3.68';
   // the change log lives in the private vault (50_Knowledge/panel-log.md); the LOG button opens it there
 
   const load = (k, d) => { try { const v = localStorage.getItem(k); return v === null ? d : JSON.parse(v); } catch (e) { return d; } };
@@ -456,10 +456,11 @@
     memory: '<circle cx="12" cy="12" r="2.5"/><circle cx="5" cy="6" r="1.6"/><circle cx="19" cy="6" r="1.6"/><circle cx="6" cy="19" r="1.6"/><circle cx="18" cy="18" r="1.6"/><path d="M6.3 7.2l4 3.3M17.7 7.2l-3.9 3.3M7.2 17.8l3.2-3.8M16.8 16.8l-3-2.9"/>',
     forest: '<path d="M12 3l-6 9h4l-6 8h16l-6-8h4z"/>',
     room: '<path d="M4 20V9l8-5 8 5v11"/><path d="M9 20v-6h6v6"/>',
+    sylph: '<path d="M4 14c4-6 10-8 16-7c-3 5-9 9-16 7z"/><path d="M4 14c5-1 9-3 12-6"/><path d="M3 19c4-2 8-2 12 0M7 22c3-1 6-1 9 0"/>',
     hollow: '<path d="M9 3v7c0 3-3 5-6 7M15 3v7c0 3 3 5 6 7M5 21c2-2 4-3 7-3s5 1 7 3"/><ellipse cx="12" cy="13" rx="2" ry="2.6"/>'
   };
-  const LABELS = [['talk', 'MUMEI'], ['market', 'MARKET'], ['keiba', 'RACING'], ['tasks', 'TASKS'], ['memory', 'MEMORY'], ['forest', 'FOREST'], ['room', 'ROOM'], ['hollow', 'HOLLOW']];
-  const RING_LINKS = { room: 'https://claude.ai/artifact/22pniu2SQHD1qxZVSzxKwy', hollow: 'https://claude.ai/artifact/5iLgWWpJ2cL8b1sSC65taH' }; // v3.65/3.67: ring buttons that go to the two rooms (finished work / ideas)
+  const LABELS = [['talk', 'MUMEI'], ['market', 'MARKET'], ['keiba', 'RACING'], ['sylph', 'SYLPH'], ['memory', 'MEMORY'], ['forest', 'FOREST'], ['room', 'ROOM'], ['hollow', 'HOLLOW']];
+  const RING_LINKS = { room: 'https://claude.ai/artifact/22pniu2SQHD1qxZVSzxKwy', hollow: 'https://claude.ai/artifact/5iLgWWpJ2cL8b1sSC65taH', sylph: 'https://claude.ai/artifact/5iLgWWpJ2cL8b1sSC65taH#sylph' }; // v3.65/3.67: ring buttons that go to the two rooms (finished work / ideas)
   const BTNS = [];
   let usage = load('fineri.usage', {});
   const gearPath = (() => { const n = 16, pts = []; for (let i = 0; i < n * 4; i++) { const k = i % 4, a = (Math.floor(i / 4) + [0, .12, .4, .52][k]) / n * TAU, r = (k === 1 || k === 2) ? 50 : 44; pts.push((50 + r * Math.cos(a)).toFixed(2) + '% ' + (50 + r * Math.sin(a)).toFixed(2) + '%'); } return 'polygon(' + pts.join(',') + ')'; })();
