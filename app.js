@@ -1,7 +1,7 @@
 /* FINERI v2 — ARC CORE */
 (function () {
   'use strict';
-  const VERSION = '3.64';
+  const VERSION = '3.65';
   // the change log lives in the private vault (50_Knowledge/panel-log.md); the LOG button opens it there
 
   const load = (k, d) => { try { const v = localStorage.getItem(k); return v === null ? d : JSON.parse(v); } catch (e) { return d; } };
@@ -454,17 +454,19 @@
     keiba: '<path d="M6 20c1-5 3-8 6-9l-1-4 3 2 2-3 1 4c2 1 3 3 3 6l-2 1-2-2-2 2v3"/>',
     tasks: '<rect x="5" y="4" width="14" height="17" rx="2"/><path d="M8 10l2 2 4-4M8 16h8"/>',
     memory: '<circle cx="12" cy="12" r="2.5"/><circle cx="5" cy="6" r="1.6"/><circle cx="19" cy="6" r="1.6"/><circle cx="6" cy="19" r="1.6"/><circle cx="18" cy="18" r="1.6"/><path d="M6.3 7.2l4 3.3M17.7 7.2l-3.9 3.3M7.2 17.8l3.2-3.8M16.8 16.8l-3-2.9"/>',
-    forest: '<path d="M12 3l-6 9h4l-6 8h16l-6-8h4z"/>'
+    forest: '<path d="M12 3l-6 9h4l-6 8h16l-6-8h4z"/>',
+    room: '<path d="M4 20V9l8-5 8 5v11"/><path d="M9 20v-6h6v6"/>'
   };
-  const LABELS = [['talk', 'MUMEI'], ['market', 'MARKET'], ['keiba', 'RACING'], ['tasks', 'TASKS'], ['memory', 'MEMORY'], ['forest', 'FOREST']];
+  const LABELS = [['talk', 'MUMEI'], ['market', 'MARKET'], ['keiba', 'RACING'], ['tasks', 'TASKS'], ['memory', 'MEMORY'], ['forest', 'FOREST'], ['room', 'ROOM']];
+  const ROOM_URL = 'https://claude.ai/artifact/22pniu2SQHD1qxZVSzxKwy'; // v3.65: the 7th ring button goes to the bookshelf room
   const BTNS = [];
   let usage = load('fineri.usage', {});
   const gearPath = (() => { const n = 16, pts = []; for (let i = 0; i < n * 4; i++) { const k = i % 4, a = (Math.floor(i / 4) + [0, .12, .4, .52][k]) / n * TAU, r = (k === 1 || k === 2) ? 50 : 44; pts.push((50 + r * Math.cos(a)).toFixed(2) + '% ' + (50 + r * Math.sin(a)).toFixed(2) + '%'); } return 'polygon(' + pts.join(',') + ')'; })();
   const stage = $('stage');
   LABELS.forEach(([key, label], i) => {
-    const b = document.createElement('button'); b.type = 'button'; b.className = 'gbtn'; b.dataset.open = key; b.setAttribute('aria-label', label);
+    const b = document.createElement('button'); b.type = 'button'; b.className = 'gbtn'; if (key === 'room') b.dataset.href = ROOM_URL; else b.dataset.open = key; b.setAttribute('aria-label', label);
     b.innerHTML = '<span class="gear" style="clip-path:' + gearPath + ';-webkit-clip-path:' + gearPath + '"></span><span class="rim"></span><span class="face"><svg viewBox="0 0 24 24">' + ICONS[key] + '</svg><span>' + label + '</span></span>';
-    stage.append(b); BTNS.push({ el: b, key, ang: i * TAU / 6 - Math.PI / 2, r: 41 });
+    stage.append(b); BTNS.push({ el: b, key, ang: i * TAU / LABELS.length - Math.PI / 2, r: 41 });
   });
   document.querySelectorAll('.dock button > i').forEach(i => { i.classList.add('mini'); const svg = i.innerHTML;
     i.innerHTML = '<span class="gear" style="clip-path:' + gearPath + ';-webkit-clip-path:' + gearPath + '"></span><span class="rim"></span><span class="face">' + svg + '</span>'; });
@@ -546,6 +548,7 @@
   }
   document.addEventListener('click', e => {
     const o = e.target.closest('[data-open]');
+    const rg = e.target.closest('.gbtn[data-href]'); if (rg) { usage.room = (usage.room || 0) + 1; save('fineri.usage', usage); if (reduce) location.href = rg.dataset.href; else zoomOpen(rg); return; }
     if (o && o.classList.contains('gbtn') && !reduce) { zoomOpen(o); return; }
     if (o && o.closest('.dock')) { glitch(() => { openMod(o.dataset.open, o); openedBy = 'glitch'; }); return; }
     if (o) { openMod(o.dataset.open, o); return; }
@@ -582,7 +585,8 @@
     b.style.zIndex = 50; b.classList.add('flying'); b.style.transition = 'transform .5s cubic-bezier(.5,0,.75,0), opacity .12s ease-in .38s';
     b.style.transform = 'translate(calc(-50% + ' + dx + 'px), calc(-50% + ' + dy + 'px)) scale(' + k + ')'; b.style.opacity = '0';
     document.body.classList.add('zooming');
-    setTimeout(() => { openMod(b.dataset.open, b); openedBy = b;
+    setTimeout(() => { if (b.dataset.href) { location.href = b.dataset.href; setTimeout(() => { b.style.transition = 'none'; b.style.transform = ''; b.style.opacity = ''; b.style.zIndex = ''; b.classList.remove('flying'); document.body.classList.remove('zooming'); zooming = false; requestAnimationFrame(() => { b.style.transition = ''; }); }, 600); return; }
+      openMod(b.dataset.open, b); openedBy = b;
       b.style.transition = 'none'; b.style.transform = ''; b.style.opacity = ''; b.style.zIndex = ''; b.classList.remove('flying');
       requestAnimationFrame(() => { b.style.transition = ''; document.body.classList.remove('zooming'); zooming = false; }); }, 480);
   }
