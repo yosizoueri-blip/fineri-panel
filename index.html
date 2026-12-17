@@ -58,7 +58,6 @@
       <button class="chip" type="button" id="voiceBtn" aria-label="読み上げ"><svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 9v6h4l5 4V5L8 9z"/><path d="M16 9a4 4 0 0 1 0 6M18.5 6.5a8 8 0 0 1 0 11"/></svg></button>
       <button class="chip" type="button" id="toneBtn" aria-expanded="false" aria-label="ベース色">COLOR</button>
       <button class="chip" type="button" data-open="updates" aria-label="更新履歴">v<span id="ver"></span></button>
-      <button class="chip" type="button" id="refreshBtn" aria-label="更新">↻ UPDATE</button>
     </div>
     <div class="tone" role="group" aria-label="ベース色" hidden></div>
   </header>
@@ -204,11 +203,7 @@
       <div class="grid2">
         <a class="card" href="https://www.jra.go.jp/" target="_blank" rel="noopener"><span class="go">OPEN ↗</span><h3>JRA 公式</h3><p>今週のレース・出馬表・結果</p></a>
         <a class="card" href="https://www.netkeiba.com/" target="_blank" rel="noopener"><span class="go">OPEN ↗</span><h3>netkeiba</h3><p>オッズ・ニュース・データ</p></a>
-        <a class="card" href="https://www.ipat.jra.go.jp/sp/" target="_blank" rel="noopener"><span class="go">OPEN ↗</span><h3>即PAT</h3><p>馬券の購入（ログインは公式で）</p></a>
         <a class="card" href="https://www.keiba.go.jp/" target="_blank" rel="noopener"><span class="go">OPEN ↗</span><h3>地方競馬</h3><p>NAR 公式</p></a>
-        <a class="card" href="obsidian://open?vault=fineri-vault&amp;file=95_Panel%2Fworks"><span class="go">WORKS ↗</span><h3>成果物</h3></a>
-        <a class="card" href="https://claude.ai/artifact/22pniu2SQHD1qxZVSzxKwy" target="_blank" rel="noopener"><span class="go">SHELF ↗</span><h3>本棚</h3><p>成果物をそのまま開く（試験）</p></a>
-        <a class="card" href="obsidian://open?vault=fineri-vault&amp;file=95_Panel%2Fd1"><span class="go">RECORD ↗</span><h3>通算成績</h3><p>メモで見る</p></a>
       </div>
       <h3 class="label section-t">無名に聞く</h3>
       <div class="asks">
@@ -221,9 +216,6 @@
     </div>
 
     <div class="mod" data-mod="tasks" hidden>
-      <div class="grid2">
-        <a class="card" href="https://claude.ai/artifact/22pniu2SQHD1qxZVSzxKwy#teiki" target="_blank" rel="noopener"><span class="go">OPEN ↗</span><h3>定期報告</h3><p>定期タスクの報告を見る</p></a>
-      </div>
       <ul class="tasks" id="tasks"></ul>
       <form class="addrow" id="addTask">
         <input id="newTask" type="text" placeholder="やることを追加">
@@ -234,7 +226,6 @@
     <div class="mod" data-mod="memory" hidden>
       <div class="grid2">
         
-        <a class="card" href="obsidian://open"><span class="go">OPEN ↗</span><h3>メモ帳を開く</h3><p>Obsidian アプリ</p></a>
         <a class="card" href="https://github.com/yosizoueri-blip/fineri-vault" target="_blank" rel="noopener"><span class="go">OPEN ↗</span><h3>記憶庫の中身</h3><p>GitHub</p></a>
         <a class="card" href="https://github.com/yosizoueri-blip/fineri-vault/commits/main" target="_blank" rel="noopener"><span class="go">OPEN ↗</span><h3>更新の記録</h3><p>いつ何が保存されたか</p></a>
       </div>
@@ -242,7 +233,6 @@
 
     <div class="mod" data-mod="updates" hidden>
       <div class="row" style="margin-bottom:14px">
-        <button type="button" id="refreshBtn3">↻ 最新にする</button>
         <span class="hint">今のバージョン: v<span id="ver2"></span></span>
       </div>
       <h3 class="label section-t">声の切り替え</h3>
@@ -256,14 +246,13 @@
         <button class="ghost" type="button" data-test="elf">白（地球）</button>
         <button class="ghost" type="button" data-test="">戻す</button>
       </div>
-      <h3 class="label section-t">更新履歴</h3>
-      <div class="grid2"><a class="card" href="obsidian://open?vault=fineri-vault&amp;file=95_Panel%2Flog"><span class="go">LOG ↗</span><h3>更新履歴を見る</h3><p>メモ帳で開く</p></a></div>
     </div>
 
     <div class="mod" data-mod="data" hidden>
       <div class="notes" id="notes" hidden><h3 class="label section-t" style="margin-top:0">通知一覧</h3><div id="noteList"></div></div>
       <p class="hint" style="margin-bottom:14px">押すとメモ帳が開くよ。中身はメモ帳の中だけ。</p>
       <div class="grid2">
+        <a class="card" href="obsidian://open?vault=fineri-vault&amp;file=95_Panel%2Fworks"><span class="go">WORKS ↗</span><h3>成果物</h3></a>
         <a class="card" href="obsidian://open?vault=fineri-vault&amp;file=95_Panel%2Fd1"><span class="go">KEIBA ↗</span><h3>競馬</h3></a>
         <a class="card" href="obsidian://open?vault=fineri-vault&amp;file=95_Panel%2Fd2"><span class="go">ASSET ↗</span><h3>資産</h3></a>
         <a class="card" href="obsidian://open?vault=fineri-vault&amp;file=95_Panel%2Fd3"><span class="go">REPORT ↗</span><h3>相場の報告</h3></a>
@@ -293,7 +282,7 @@
         <div class="mrow"><b>COLOR</b><span>パネルの色を変える</span></div>
         <div class="mrow"><b>UPDATE</b><span>最新版に更新。新しい機能が出たら最初にこれ</span></div>
         <div class="mrow"><b>LOG</b><span>更新履歴のメモが直接開く</span></div>
-        <div class="mrow"><b>v3.xx</b><span>最新にする・声の切り替え・水晶のテスト</span></div>
+        <div class="mrow"><b>v3.xx</b><span>声の切り替え・水晶のテスト</span></div>
         <div class="mrow"><b>ROOM</b><span>fineri部屋（本棚・星空・スレッドへ）。自分だけが開ける</span></div>
         <div class="mrow"><b>VAULT</b><span>メモ帳（Obsidian）を開く</span></div>
     </div>
@@ -321,7 +310,7 @@
   </div>
 </section>
 
-<script src="app.js?v=3.63"></script>
+<script src="app.js?v=3.64"></script>
 <script src="live.js?v=3.62"></script>
 </body>
 </html>
