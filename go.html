@@ -1,0 +1,16 @@
+<!DOCTYPE html>
+<html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>FINERI</title>
+<style>html,body{margin:0;height:100%;background:#05080d;color:#9fd8ea;font:15px/1.6 sans-serif;display:grid;place-items:center;text-align:center}a{color:#9fd8ea}</style></head>
+<body><p id="m">部屋へ向かってる…</p>
+<script>
+// v3.70: iPhone hands a tapped claude.ai link to the Claude app (which opens the last chat, not the room).
+// A redirect done by script, not by a tap, stays in the browser. Only these three rooms are allowed.
+{
+const R = { room: 'https://claude.ai/artifact/22pniu2SQHD1qxZVSzxKwy', hollow: 'https://claude.ai/artifact/5iLgWWpJ2cL8b1sSC65taH', sylph: 'https://claude.ai/artifact/5iLgWWpJ2cL8b1sSC65taH#sylph' };
+const k = new URLSearchParams(location.search).get('to'), u = R[k];
+if (!u) document.getElementById('m').textContent = '行き先が分からない';
+else { setTimeout(() => location.replace(u), 60);
+  setTimeout(() => { const a = document.createElement('a'); a.href = u; a.textContent = '開かない時はここ'; document.body.append(a); }, 2500); }
+}
+</script></body></html>

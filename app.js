@@ -1,7 +1,7 @@
 /* FINERI v2 — ARC CORE */
 (function () {
   'use strict';
-  const VERSION = '3.69';
+  const VERSION = '3.70';
   // the change log lives in the private vault (50_Knowledge/panel-log.md); the LOG button opens it there
 
   const load = (k, d) => { try { const v = localStorage.getItem(k); return v === null ? d : JSON.parse(v); } catch (e) { return d; } };
@@ -579,9 +579,8 @@
     })();
   }
   // press a round button: it flies to the centre and grows until it fills the screen, then the page opens
-  // v3.69: on iPhone, a claude.ai link opened in place jumps into the Claude app (to the last chat), not the room page.
-  // Open the room in Safari's own sheet instead; fall back to the old way if that is blocked.
-  function goRoom(url) { let w = null; try { w = window.open(url, '_blank'); } catch (e) {} if (!w) location.href = url; }
+  // v3.70: rooms open through go.html, which redirects by script so iPhone keeps it in the browser (a tapped claude.ai link jumps into the Claude app)
+  function goRoom(url) { const k = Object.keys(RING_LINKS).find(x => RING_LINKS[x] === url); location.href = k ? 'go.html?to=' + k : url; }
   let zooming = false;
   function zoomOpen(b) {
     if (zooming) return; zooming = true;
