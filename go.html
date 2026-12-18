@@ -10,7 +10,14 @@
 const R = { room: 'https://claude.ai/artifact/22pniu2SQHD1qxZVSzxKwy', hollow: 'https://claude.ai/artifact/5iLgWWpJ2cL8b1sSC65taH', sylph: 'https://claude.ai/artifact/5iLgWWpJ2cL8b1sSC65taH#sylph' };
 const k = new URLSearchParams(location.search).get('to'), u = R[k];
 if (!u) document.getElementById('m').textContent = '行き先が分からない';
-else { setTimeout(() => location.replace(u), 60);
-  setTimeout(() => { const a = document.createElement('a'); a.href = u; a.textContent = '開かない時はここ'; document.body.append(a); }, 2500); }
+else {
+  // v3.71: script redirect still went to the app on iPhone. On iOS, open Safari itself with x-safari-https:
+  // (Safari then shows the page and does not hand it to the app).
+  const ios = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  const go = ios ? 'x-safari-' + u : u;
+  setTimeout(() => location.replace(go), 60);
+  setTimeout(() => { document.getElementById('m').textContent = '開かない時は下を押して';
+    const add = (h, t) => { const a = document.createElement('a'); a.href = h; a.textContent = t; a.style.display = 'block'; a.style.margin = '14px'; document.body.append(a); };
+    if (ios) add('x-safari-' + u, 'Safariで開く'); add(u, 'そのまま開く'); }, 2500); }
 }
 </script></body></html>
