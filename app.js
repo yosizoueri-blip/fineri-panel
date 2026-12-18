@@ -1,7 +1,7 @@
 /* FINERI v2 — ARC CORE */
 (function () {
   'use strict';
-  const VERSION = '3.71';
+  const VERSION = '3.72';
   // the change log lives in the private vault (50_Knowledge/panel-log.md); the LOG button opens it there
 
   const load = (k, d) => { try { const v = localStorage.getItem(k); return v === null ? d : JSON.parse(v); } catch (e) { return d; } };
@@ -550,7 +550,7 @@
   }
   document.addEventListener('click', e => {
     const o = e.target.closest('[data-open]');
-    const rg = e.target.closest('.gbtn[data-href]'); if (rg) { const rk = rg.dataset.open || [...Object.keys(RING_LINKS)].find(k => RING_LINKS[k] === rg.dataset.href); usage[rk] = (usage[rk] || 0) + 1; save('fineri.usage', usage); if (reduce) goRoom(rg.dataset.href); else zoomOpen(rg); return; }
+    const rg = e.target.closest('.gbtn[data-href]'); if (rg) { const rk = rg.dataset.open || [...Object.keys(RING_LINKS)].find(k => RING_LINKS[k] === rg.dataset.href); usage[rk] = (usage[rk] || 0) + 1; save('fineri.usage', usage); if (reduce) location.href = rg.dataset.href; else zoomOpen(rg); return; }
     if (o && o.classList.contains('gbtn') && !reduce) { zoomOpen(o); return; }
     if (o && o.closest('.dock')) { glitch(() => { openMod(o.dataset.open, o); openedBy = 'glitch'; }); return; }
     if (o) { openMod(o.dataset.open, o); return; }
@@ -579,8 +579,6 @@
     })();
   }
   // press a round button: it flies to the centre and grows until it fills the screen, then the page opens
-  // v3.70: rooms open through go.html, which redirects by script so iPhone keeps it in the browser (a tapped claude.ai link jumps into the Claude app)
-  function goRoom(url) { const k = Object.keys(RING_LINKS).find(x => RING_LINKS[x] === url); location.href = k ? 'go.html?to=' + k : url; }
   let zooming = false;
   function zoomOpen(b) {
     if (zooming) return; zooming = true;
@@ -589,7 +587,7 @@
     b.style.zIndex = 50; b.classList.add('flying'); b.style.transition = 'transform .5s cubic-bezier(.5,0,.75,0), opacity .12s ease-in .38s';
     b.style.transform = 'translate(calc(-50% + ' + dx + 'px), calc(-50% + ' + dy + 'px)) scale(' + k + ')'; b.style.opacity = '0';
     document.body.classList.add('zooming');
-    setTimeout(() => { if (b.dataset.href) { goRoom(b.dataset.href); setTimeout(() => { b.style.transition = 'none'; b.style.transform = ''; b.style.opacity = ''; b.style.zIndex = ''; b.classList.remove('flying'); document.body.classList.remove('zooming'); zooming = false; requestAnimationFrame(() => { b.style.transition = ''; }); }, 600); return; }
+    setTimeout(() => { if (b.dataset.href) { location.href = b.dataset.href; setTimeout(() => { b.style.transition = 'none'; b.style.transform = ''; b.style.opacity = ''; b.style.zIndex = ''; b.classList.remove('flying'); document.body.classList.remove('zooming'); zooming = false; requestAnimationFrame(() => { b.style.transition = ''; }); }, 600); return; }
       openMod(b.dataset.open, b); openedBy = b;
       b.style.transition = 'none'; b.style.transform = ''; b.style.opacity = ''; b.style.zIndex = ''; b.classList.remove('flying');
       requestAnimationFrame(() => { b.style.transition = ''; document.body.classList.remove('zooming'); zooming = false; }); }, 480);
